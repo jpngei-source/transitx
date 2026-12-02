@@ -1,0 +1,38 @@
+import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AuthProvider } from "../auth/AuthProvider";
+import { I18nProvider, useI18n } from "../i18n";
+import { useColors } from "../theme/tokens";
+
+function RootStack() {
+  const c = useColors();
+  const { t } = useI18n();
+  return (
+    <Stack
+      screenOptions={{
+        headerStyle: { backgroundColor: c.surface },
+        headerTintColor: c.brand,
+        headerTitleStyle: { color: c.text },
+        contentStyle: { backgroundColor: c.background },
+      }}
+    >
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="sign-in" options={{ presentation: "modal", title: t.signIn.title }} />
+      <Stack.Screen name="verification" options={{ title: t.verification.title }} />
+    </Stack>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <I18nProvider>
+        <AuthProvider>
+          <StatusBar style="auto" />
+          <RootStack />
+        </AuthProvider>
+      </I18nProvider>
+    </SafeAreaProvider>
+  );
+}

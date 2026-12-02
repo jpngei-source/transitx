@@ -1,0 +1,38 @@
+import { Tabs } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Platform, type ColorValue } from "react-native";
+import { useI18n } from "../../i18n";
+import { useColors } from "../../theme/tokens";
+
+type IconName = keyof typeof Ionicons.glyphMap;
+
+const icon = (active: IconName, idle: IconName) =>
+  ({ focused, color, size }: { focused: boolean; color: ColorValue; size: number }) => (
+    <Ionicons name={focused ? active : idle} size={size} color={color as string} />
+  );
+
+// Four tabs hold the whole app. The mode (Travel / Drive & Earn) only changes what Home shows.
+export default function TabsLayout() {
+  const c = useColors();
+  const { t } = useI18n();
+  return (
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: c.brand,
+        tabBarInactiveTintColor: c.textMuted,
+        tabBarStyle: {
+          backgroundColor: c.surface,
+          borderTopColor: c.border,
+          ...(Platform.OS === "web" ? { height: 64, paddingBottom: 8 } : null),
+        },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: "600" },
+      }}
+    >
+      <Tabs.Screen name="index" options={{ title: t.tabs.home, tabBarIcon: icon("home", "home-outline") }} />
+      <Tabs.Screen name="trips" options={{ title: t.tabs.trips, tabBarIcon: icon("receipt", "receipt-outline") }} />
+      <Tabs.Screen name="inbox" options={{ title: t.tabs.inbox, tabBarIcon: icon("chatbubbles", "chatbubbles-outline") }} />
+      <Tabs.Screen name="account" options={{ title: t.tabs.account, tabBarIcon: icon("person-circle", "person-circle-outline") }} />
+    </Tabs>
+  );
+}

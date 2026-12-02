@@ -1,0 +1,81 @@
+import { Text, View } from "react-native";
+import { router } from "expo-router";
+import { Button, Card, Notice, Row, Screen, Segmented, TrustBadgeChip } from "../../components/ui";
+import { useAuth, type AppMode } from "../../auth/AuthProvider";
+import { languageNames, useI18n, type Language } from "../../i18n";
+import { isBackendConfigured } from "../../lib/supabase";
+import { displayKenyanPhone } from "../../lib/phone";
+import { space, type, useColors } from "../../theme/tokens";
+
+export default function Account() {
+  const c = useColors();
+  const { t, language, setLanguage } = useI18n();
+  const { session, profile, badge, mode, setMode, updateProfile, signOut } = useAuth();
+
+  const chooseLanguage = (l: Language) => {
+    setLanguage(l);
+    if (session) void updateProfile({ preferred_language: l }).catch(() => undefined);
+  };
+
+  return (
+    <Screen title={t.account.title}>
+      {session && profile ? (
+        <Card style={{ marginBottom: space.xl }}>
+          <Text style={[type.heading, { color: c.text }]}>{profile.display_name}</Text>
+          {profile.phone ? (
+            <Text style={[type.small, { color: c.textMuted, marginBottom: space.sm }]}>{displayKenyanPhone(profile.phone)}</Text>
+          ) : null}
+          {badge ? <TrustBadgeChip badge={badge} /> : null}
+        </Card>
+      ) : (
+        <Card style={{ marginBottom: space.xl }}>
+          <Text style={[type.heading, { color: c.text, marginBottom: space.xs }]}>{t.account.signedOutTitle}</Text>
+          <Text style={[type.body, { color: c.textSoft, marginBottom: space.lg }]}>{t.account.signedOutBody}</Text>
+          {isBackendConfigured ? (
+            <Button label={t.account.signIn} onPress={() => router.push("/sign-in")} />
+          ) : (
+            <Notice tone="warning">{t.common.backendMissing}</Notice>
+          )}
+        </Card>
+      )}
+
+      {session ? (
+        <Row
+          icon="shield-checkmark-outline"
+          label={t.account.verification}
+          hint={t.account.verificationHint}
+          onPress={() => router.push("/verification")}
+        />
+      ) : null}
+
+      <View style={{ marginTop: space.lg, gap: space.sm }}>
+        <Text style={[type.small, { color: c.textSoft, fontWeight: "600" }]}>{t.account.mode}</Text>
+        <Segmented<AppMode>
+          label={t.account.mode}
+          value={mode}
+          onChange={(m) => void setMode(m)}
+          options={[
+            { value: "travel", label: t.modes.travel },
+            { value: "provide", label: t.modes.provide },
+          ]}
+        />
+      </View>
+
+      <View style={{ marginTop: space.lg, gap: space.sm }}>
+        <Text style={[type.small, { color: c.textSoft, fontWeight: "600" }]}>{t.account.language}</Text>
+        <Segmented<Language>
+          label={t.account.language}
+          value={language}
+          onChange={chooseLanguage}
+          options={(Object.keys(languageNames) as Language[]).map((l) => ({ value: l, label: languageNames[l] }))}
+        />
+      </View>
+
+      {session ? (
+        <View style={{ marginTop: space.xxl }}>
+          <Button variant="quiet" label={t.account.signOut} onPress={() => void signOut()} />
+        </View>
+      ) : null}
+    </Screen>
+  );
+}

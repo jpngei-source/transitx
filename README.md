@@ -20,6 +20,9 @@ The full implementation plan is in the project's TransitX Implementation Plan do
 
 ## What exists today
 
+**Mobile app foundation** (`apps/mobile`, Expo SDK 58 with Expo Router): four tabs (Home, Trips, Inbox, Account), Travel and Drive & Earn modes, phone-number sign-up with SMS code and name, trust badge, Verification centre reading live requirements, English and Kiswahili, light and dark themes. Services not yet built are shown as "Coming soon" and cannot be tapped. Run it with `cd apps/mobile && npm install && npx expo start` after copying `.env.example` to `.env.local` and filling in the Supabase URL and publishable key. Check it with `npm run typecheck`.
+
+
 **M-Pesa Daraja STK Push, sandbox only.**
 
 - `supabase/functions/_shared/payments/types.ts`: the `PaymentProvider` interface every gateway implements.
