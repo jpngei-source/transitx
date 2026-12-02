@@ -1,0 +1,78 @@
+// Test database: PGlite (PostgreSQL compiled to WebAssembly) with a minimal stand-in for the
+// parts of Supabase the migrations depend on (auth schema, auth.uid(), API roles).
+// Storage migrations are skipped because PGlite has no Supabase Storage schema.
+
+import { PGlite } from "@electric-sql/pglite";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const MIGRATIONS_DIR = join(import.meta.dirname, "..", "..", "supabase", "migrations");
+
+const SUPABASE_STUB = `
+  create role anon nologin;
+  create role authenticated nologin;
+  create role service_role nologin bypassrls;
+  create schema auth;
+  create table auth.users (
+    id uuid primary key default gen_random_uuid(),
+    email text,
+    phone text,
+    raw_user_meta_data jsonb not null default '{}'::jsonb,
+    email_confirmed_at timestamptz,
+    phone_confirmed_at timestamptz
+  );
+  create function auth.uid() returns uuid language sql stable as $$
+    select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+  $$;
+  grant usage on schema auth to anon, authenticated, service_role;
+  grant execute on function auth.uid() to anon, authenticated, service_role;
+`;
+
+export async function freshDb(): Promise<PGlite> {
+  const db = new PGlite();
+  await db.exec(SUPABASE_STUB);
+  const files = readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith(".sql") && !f.includes("storage")).sort();
+  for (const f of files) {
+    try {
+      await db.exec(readFileSync(join(MIGRATIONS_DIR, f), "utf8"));
+    } catch (e) {
+      throw new Error(`Migration ${f} failed: ${(e as Error).message}`);
+    }
+  }
+  return db;
+}
+
+/** Creates an auth user (as the Auth service would) and returns its id. */
+export async function createAuthUser(
+  db: PGlite,
+  opts: { name?: string; phone?: string; email?: string; confirmed?: boolean } = {},
+): Promise<string> {
+  const res = await db.query<{ id: string }>(
+    `insert into auth.users (phone, email, raw_user_meta_data, phone_confirmed_at)
+     values ($1, $2, $3, $4) returning id`,
+    [opts.phone ?? null, opts.email ?? null, { display_name: opts.name ?? "Test User" }, opts.confirmed === false ? null : new Date()],
+  );
+  return res.rows[0].id;
+}
+
+/** Runs fn as a signed-in user, with row-level security applied. */
+export async function asUser<T>(db: PGlite, userId: string, fn: () => Promise<T>): Promise<T> {
+  await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [userId]);
+  await db.exec(`set role authenticated`);
+  try {
+    return await fn();
+  } finally {
+    await db.exec(`reset role`);
+    await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
+  }
+}
+
+/** Makes a user the platform owner through a deliberate owner transfer (service-level operation). */
+export async function makeOwner(db: PGlite, userId: string): Promise<void> {
+  await db.exec(`set transitx.owner_transfer = 'on'`);
+  try {
+    await db.query(`insert into public.platform_admins (user_id, role) values ($1, 'platform_owner')`, [userId]);
+  } finally {
+    await db.exec(`reset transitx.owner_transfer`);
+  }
+}

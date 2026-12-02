@@ -20,6 +20,9 @@ The full implementation plan is in the project's TransitX Implementation Plan do
 
 ## What exists today
 
+**Identity, progressive verification and owner control** (`supabase/migrations/20261202000200_identity_and_verification.sql`, `...0300_verification_storage.sql`): profiles created at sign-up, roles, emergency contacts, per-capability verification with Kenya's initial document list, reviewer decisions, trust badge, a single protected platform owner, and an append-only audit log. See `docs/decisions/0002-progressive-verification-and-owner-control.md`.
+
+
 **M-Pesa Daraja STK Push, sandbox only.**
 
 - `supabase/functions/_shared/payments/types.ts`: the `PaymentProvider` interface every gateway implements.
@@ -28,9 +31,10 @@ The full implementation plan is in the project's TransitX Implementation Plan do
 - `supabase/functions/mpesa-callback`: receives Safaricom's result, confirms it with Safaricom, and updates only pending payments.
 - `supabase/migrations/20261202000100_payment_intents.sql`: the payments table with row-level security.
 
-Run the tests (Node 22.18 or later):
+Run the tests (Node 22.18 or later). Database tests run the real migrations in PGlite (PostgreSQL in WebAssembly) with a small stand-in for Supabase Auth:
 
 ```
+npm install
 npm test
 ```
 
