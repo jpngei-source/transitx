@@ -34,7 +34,16 @@ export interface DarajaConfig {
   fetchFn?: typeof fetch;
   /** Injected for tests; defaults to the current time. */
   now?: () => Date;
+  /** Injected for tests; defaults to a real timer. */
+  sleep?: (ms: number) => Promise<void>;
+  /**
+   * Waits before each retry when Daraja answers 429 (its "spike arrest" rate limit,
+   * which the sandbox trips easily). Defaults to 2s, 4s, 8s.
+   */
+  rateLimitRetryDelaysMs?: number[];
 }
+
+const DEFAULT_RATE_LIMIT_RETRY_DELAYS_MS = [2000, 4000, 8000];
 
 const BASE_URLS: Record<DarajaEnvironment, string> = {
   sandbox: "https://sandbox.safaricom.co.ke",
@@ -86,6 +95,8 @@ export class DarajaProvider implements PaymentProvider {
   private readonly base: string;
   private readonly fetchFn: typeof fetch;
   private readonly now: () => Date;
+  private readonly sleep: (ms: number) => Promise<void>;
+  private readonly retryDelaysMs: number[];
   private token?: { value: string; expiresAt: number };
   private readonly cfg: DarajaConfig;
 
@@ -100,14 +111,32 @@ export class DarajaProvider implements PaymentProvider {
     this.base = BASE_URLS[cfg.environment];
     this.fetchFn = cfg.fetchFn ?? fetch;
     this.now = cfg.now ?? (() => new Date());
+    this.sleep = cfg.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    this.retryDelaysMs = cfg.rateLimitRetryDelaysMs ?? DEFAULT_RATE_LIMIT_RETRY_DELAYS_MS;
+  }
+
+  /**
+   * fetch, retried after a pause while Daraja answers 429 (rate limited). A 429 means
+   * Daraja refused the request without processing it, so repeating it is safe.
+   * Returns the last response, which may still be a 429.
+   */
+  private async send(url: string, init: () => RequestInit): Promise<Response> {
+    let res = await this.fetchFn(url, init());
+    for (const delay of this.retryDelaysMs) {
+      if (res.status !== 429) break;
+      await res.body?.cancel();
+      await this.sleep(delay);
+      res = await this.fetchFn(url, init());
+    }
+    return res;
   }
 
   private async accessToken(): Promise<string> {
     const nowMs = this.now().getTime();
     if (this.token && this.token.expiresAt > nowMs + 60_000) return this.token.value;
-    const res = await this.fetchFn(`${this.base}/oauth/v1/generate?grant_type=client_credentials`, {
+    const res = await this.send(`${this.base}/oauth/v1/generate?grant_type=client_credentials`, () => ({
       headers: { Authorization: `Basic ${btoa(`${this.cfg.consumerKey}:${this.cfg.consumerSecret}`)}` },
-    });
+    }));
     const body = await readJson(res);
     if (!res.ok || typeof body.access_token !== "string") {
       throw new PaymentError("Could not obtain an M-Pesa access token.", { status: res.status, body });
@@ -118,11 +147,12 @@ export class DarajaProvider implements PaymentProvider {
   }
 
   private async post(path: string, payload: Record<string, unknown>) {
-    const res = await this.fetchFn(`${this.base}${path}`, {
+    const token = await this.accessToken();
+    const res = await this.send(`${this.base}${path}`, () => ({
       method: "POST",
-      headers: { Authorization: `Bearer ${await this.accessToken()}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    });
+    }));
     return { res, body: await readJson(res) };
   }
 
@@ -170,6 +200,11 @@ export class DarajaProvider implements PaymentProvider {
     // "The transaction is being processed". That is still pending, not a failure.
     if (body.ResultCode === undefined) {
       const msg = String(body.errorMessage ?? body.ResponseDescription ?? "Status not yet available");
+      // Still rate limited after the retries: we learned nothing, so the payment stays
+      // pending and is re-checked later (mpesa-reconcile) rather than reported as an error.
+      if (res.status === 429) {
+        return { status: "pending", providerRef, detail: "M-Pesa status check rate limited; will re-check." };
+      }
       if (res.status >= 500 || /being processed/i.test(msg)) {
         return { status: "pending", providerRef, detail: msg };
       }

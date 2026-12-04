@@ -157,6 +157,75 @@ test("queryStatus: processing is pending, result codes are mapped", async () => 
   assert.equal((await p.queryStatus("ws_CO_1")).status, "cancelled");
 });
 
+const spikeArrest = {
+  status: 429,
+  body: { fault: { faultstring: "Spike arrest violation", detail: { errorcode: "policies.ratelimit.SpikeArrestViolation" } } },
+};
+
+function recordingSleep() {
+  const waits: number[] = [];
+  return { waits, sleep: async (ms: number) => { waits.push(ms); } };
+}
+
+test("queryStatus retries after a 429 and returns the real result", async () => {
+  const { fn, calls } = mockFetch([
+    tokenOk,
+    spikeArrest,
+    spikeArrest,
+    { body: { ResponseCode: "0", ResultCode: "0", ResultDesc: "The service request is processed successfully." } },
+  ]);
+  const { waits, sleep } = recordingSleep();
+  const p = new DarajaProvider({ ...cfg, fetchFn: fn, sleep, rateLimitRetryDelaysMs: [10, 20, 40] });
+  const r = await p.queryStatus("ws_CO_1");
+  assert.equal(r.status, "succeeded");
+  assert.deepEqual(waits, [10, 20]);
+  const queries = calls.filter((c) => c.url.endsWith("/stkpushquery/v1/query"));
+  assert.equal(queries.length, 3);
+  // Every retry repeats the identical request.
+  assert.equal(new Set(queries.map((q) => String(q.init?.body))).size, 1);
+});
+
+test("queryStatus still rate limited after all retries is pending, not an error", async () => {
+  const { fn, calls } = mockFetch([tokenOk, spikeArrest, spikeArrest, spikeArrest, spikeArrest]);
+  const { waits, sleep } = recordingSleep();
+  const p = new DarajaProvider({ ...cfg, fetchFn: fn, sleep, rateLimitRetryDelaysMs: [10, 20, 40] });
+  const r = await p.queryStatus("ws_CO_1");
+  assert.equal(r.status, "pending");
+  assert.match(r.detail, /rate limited/);
+  assert.deepEqual(waits, [10, 20, 40]);
+  assert.equal(calls.length, 5); // token + first try + 3 retries, then it stops
+});
+
+test("a rate-limited access token request is retried too", async () => {
+  const { fn, calls } = mockFetch([
+    spikeArrest,
+    tokenOk,
+    { body: { ResponseCode: "0", ResultCode: "1032", ResultDesc: "Request cancelled by user" } },
+  ]);
+  const { sleep } = recordingSleep();
+  const p = new DarajaProvider({ ...cfg, fetchFn: fn, sleep, rateLimitRetryDelaysMs: [10] });
+  assert.equal((await p.queryStatus("ws_CO_1")).status, "cancelled");
+  assert.equal(calls.filter((c) => c.url.includes("/oauth/")).length, 2);
+});
+
+test("other query errors are still reported, without retrying", async () => {
+  const { fn, calls } = mockFetch([tokenOk, { status: 400, body: { errorMessage: "Invalid CheckoutRequestID" } }]);
+  const { waits, sleep } = recordingSleep();
+  const p = new DarajaProvider({ ...cfg, fetchFn: fn, sleep });
+  await assert.rejects(p.queryStatus("bad"), PaymentError);
+  assert.deepEqual(waits, []);
+  assert.equal(calls.length, 2);
+});
+
+test("collect retries a rate-limited STK Push", async () => {
+  const { fn, calls } = mockFetch([tokenOk, spikeArrest, { body: { CheckoutRequestID: "ws_CO_9", ResponseCode: "0" } }]);
+  const { sleep } = recordingSleep();
+  const p = new DarajaProvider({ ...cfg, fetchFn: fn, sleep, rateLimitRetryDelaysMs: [10] });
+  const out = await p.collect({ intentId: "1", amount: 1, currency: "KES", payerPhone: "0712345678", reference: "r", description: "d" });
+  assert.equal(out.providerRef, "ws_CO_9");
+  assert.equal(calls.filter((c) => c.url.endsWith("/processrequest")).length, 2);
+});
+
 test("parseCallback reads a successful callback", () => {
   const p = new DarajaProvider(cfg);
   const r = p.parseCallback({

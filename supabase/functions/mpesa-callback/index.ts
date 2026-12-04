@@ -10,6 +10,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { darajaFromEnv } from "../_shared/payments/config.ts";
+import { settleConfirmed } from "../_shared/payments/settle.ts";
 
 // Safaricom only needs an acknowledgement; it does not act on our result.
 const ack = () =>
@@ -52,26 +53,8 @@ Deno.serve(async (req) => {
     console.error("mpesa status query failed", intent.id, e);
     return null;
   });
-  if (!confirmed || confirmed.status === "pending") return ack(); // re-checked later by the reconciliation job
+  if (!confirmed || confirmed.status === "pending") return ack(); // re-checked later by mpesa-reconcile
 
-  if (confirmed.status === "succeeded" && claimed.amount !== undefined && claimed.amount !== Number(intent.amount)) {
-    console.error("mpesa amount mismatch", intent.id, claimed.amount, intent.amount);
-    await admin.from("payment_intents")
-      .update({ status: "failed", status_detail: "Amount mismatch; held for review" })
-      .eq("id", intent.id).eq("status", "pending");
-    return ack();
-  }
-
-  await admin
-    .from("payment_intents")
-    .update({
-      status: confirmed.status,
-      status_detail: confirmed.detail,
-      provider_receipt: confirmed.status === "succeeded" ? claimed.receipt ?? null : null,
-      confirmed_at: new Date().toISOString(),
-    })
-    .eq("id", intent.id)
-    .eq("status", "pending");
-
+  await settleConfirmed(admin, intent, confirmed, { amount: claimed.amount, receipt: claimed.receipt });
   return ack();
 });
