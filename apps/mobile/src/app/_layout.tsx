@@ -21,6 +21,9 @@ function RootStack() {
       <Stack.Screen name="sign-in" options={{ presentation: "modal", title: t.signIn.title }} />
       <Stack.Screen name="verification/index" options={{ title: t.verification.title }} />
       <Stack.Screen name="verification/[capability]" options={{ title: t.verification.title }} />
+      <Stack.Screen name="drive/vehicles" options={{ title: t.drive.vehicles }} />
+      <Stack.Screen name="drive/publish" options={{ title: t.drive.offerJourney }} />
+      <Stack.Screen name="drive/journey/[id]" options={{ title: t.drive.journeyTitle }} />
     </Stack>
   );
 }

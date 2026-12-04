@@ -56,7 +56,8 @@ pull requests.
 - Tests load PostGIS into PGlite (`@electric-sql/pglite` 0.6 with `@electric-sql/pglite-postgis`),
   which adds about 9 seconds per fresh test database.
 - Reliability is a neutral 0.5 for every driver until ratings exist, so new drivers are not shut out.
-- Known follow-ups: vehicle details shown to reviewers next to the logbook (so a driver cannot
-  verify one car and drive another); rate limits on search and requests; deleting `match_runs`
+- Reviewers see the person's vehicles next to their documents, so a plate can be checked against
+  the logbook and insurance.
+- Known follow-ups: rate limits on search and requests; deleting `match_runs`
   older than 90 days; cancellation fees once payments are live; on-demand and public transport use
   the same tables with their own matching rules.

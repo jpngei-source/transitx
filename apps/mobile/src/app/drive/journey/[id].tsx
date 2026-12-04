@@ -1,0 +1,193 @@
+import { useCallback, useState, type ReactNode } from "react";
+import { Alert, Linking, Platform, Text, View } from "react-native";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { Button, Card, Loading, Notice, Screen, SectionTitle } from "../../../components/ui";
+import { useAuth } from "../../../auth/AuthProvider";
+import { useI18n } from "../../../i18n";
+import type { Strings } from "../../../i18n/en";
+import { supabase } from "../../../lib/supabase";
+import { displayPlate, formatKenyaDateTime, formatMoney } from "../../../lib/rides";
+import { displayKenyanPhone } from "../../../lib/phone";
+import { space, type, useColors } from "../../../theme/tokens";
+
+type JourneyStatus = keyof Strings["drive"]["statuses"];
+type BookingStatus = keyof Strings["drive"]["bookingStatuses"];
+type Details = {
+  journey_id: string; status: JourneyStatus; driver_id: string; vehicle: string; plate: string | null;
+  origin_name: string; destination_name: string; departs_at: string; arrives_at: string; distance_m: number;
+  seats_total: number; seats_left: number; price_per_seat_minor: number; currency: string; notes: string | null; confidence: string;
+};
+type Passenger = {
+  booking_id: string; status: BookingStatus; passenger_name: string; passenger_phone: string | null; seats: number;
+  pickup_name: string; pickup_eta: string; dropoff_name: string; dropoff_eta: string; message: string | null;
+  total_minor: number; currency: string; respond_by: string;
+};
+
+// The driver's view of one journey: requests to answer, confirmed passengers, and cancelling.
+export default function DriverJourney() {
+  const c = useColors();
+  const { t, language } = useI18n();
+  const { session } = useAuth();
+  const { id, published } = useLocalSearchParams<{ id: string; published?: string }>();
+  const [journey, setJourney] = useState<Details | null>(null);
+  const [passengers, setPassengers] = useState<Passenger[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (!supabase || !session || !id) return;
+    setFailed(false);
+    const [d, p] = await Promise.all([
+      supabase.rpc("journey_details", { p_journey: id }),
+      supabase.rpc("journey_passengers", { p_journey: id }),
+    ]);
+    const details = (d.data as Details[] | null)?.[0];
+    if (d.error || p.error || !details) return setFailed(true);
+    setJourney(details);
+    setPassengers(p.data as Passenger[]);
+  }, [session, id]);
+
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  const answer = async (bookingId: string, accept: boolean) => {
+    setBusy(bookingId);
+    setFailure(null);
+    const { error } = await supabase!.rpc("respond_to_booking", { p_booking: bookingId, p_accept: accept });
+    setBusy(null);
+    if (error) setFailure(error.message || t.common.error);
+    await load();
+  };
+
+  const cancelJourney = () => {
+    const run = async () => {
+      setBusy("journey");
+      const { error } = await supabase!.rpc("cancel_journey", { p_journey: id });
+      setBusy(null);
+      if (error) return setFailure(error.message || t.common.error);
+      await load();
+    };
+    if (Platform.OS === "web") {
+      // eslint-disable-next-line no-alert
+      if (globalThis.confirm?.(`${t.drive.cancelConfirmTitle}\n${t.drive.cancelConfirmBody}`)) void run();
+      return;
+    }
+    Alert.alert(t.drive.cancelConfirmTitle, t.drive.cancelConfirmBody, [
+      { text: t.drive.keepJourney, style: "cancel" },
+      { text: t.drive.cancelJourney, style: "destructive", onPress: () => void run() },
+    ]);
+  };
+
+  if (!session) return <Screen><Notice>{t.common.signInRequired}</Notice></Screen>;
+  if (failed) {
+    return (
+      <Screen>
+        <Notice tone="danger">{t.common.error}</Notice>
+        <Button label={t.common.retry} onPress={() => void load()} />
+      </Screen>
+    );
+  }
+  if (!journey) return <Loading />;
+
+  const waiting = passengers.filter((p) => p.status === "requested");
+  const confirmed = passengers.filter((p) => p.status === "confirmed");
+  const earlier = passengers.filter((p) => p.status !== "requested" && p.status !== "confirmed");
+  const booked = journey.seats_total - journey.seats_left - waiting.reduce((n, p) => n + p.seats, 0);
+
+  return (
+    <Screen>
+      {published ? <Notice>{t.drive.published}</Notice> : null}
+      {journey.status === "cancelled" ? <Notice tone="warning">{t.drive.cancelledNotice}</Notice> : null}
+
+      <Card>
+        <Text accessibilityRole="header" style={[type.heading, { color: c.text }]}>{`${journey.origin_name} → ${journey.destination_name}`}</Text>
+        <Text style={[type.body, { color: c.textSoft, marginTop: space.xs }]}>{formatKenyaDateTime(journey.departs_at, language)}</Text>
+        <Text style={[type.small, { color: c.textMuted, marginTop: space.sm }]}>
+          {`${journey.vehicle}${journey.plate ? ` · ${displayPlate(journey.plate)}` : ""}`}
+        </Text>
+        <Text style={[type.small, { color: c.textMuted, marginTop: space.xs }]}>
+          {`${t.drive.seatsSummary(booked, journey.seats_total)} · ${t.drive.perSeat(formatMoney(journey.price_per_seat_minor, journey.currency))}`}
+        </Text>
+        <Text style={[type.caption, { color: c.textMuted, marginTop: space.sm }]}>{t.drive.statuses[journey.status]}</Text>
+      </Card>
+      {journey.confidence === "estimated" ? (
+        <Text style={[type.small, { color: c.textMuted, marginTop: space.sm }]}>{t.drive.estimatedRoute}</Text>
+      ) : null}
+      {failure ? <View style={{ marginTop: space.md }}><Notice tone="danger">{failure}</Notice></View> : null}
+
+      <SectionTitle>{t.drive.requests}</SectionTitle>
+      {waiting.length === 0 ? (
+        <Text style={[type.small, { color: c.textMuted }]}>{t.drive.noRequests}</Text>
+      ) : (
+        waiting.map((p) => (
+          <PassengerCard key={p.booking_id} p={p}>
+            <Text style={[type.caption, { color: c.warning, marginBottom: space.sm }]}>
+              {t.drive.respondBy(formatKenyaDateTime(p.respond_by, language))}
+            </Text>
+            <View style={{ flexDirection: "row", gap: space.sm }}>
+              <View style={{ flex: 1 }}>
+                <Button label={t.drive.accept} loading={busy === p.booking_id} disabled={busy !== null} onPress={() => void answer(p.booking_id, true)} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button variant="secondary" label={t.drive.decline} disabled={busy !== null} onPress={() => void answer(p.booking_id, false)} />
+              </View>
+            </View>
+          </PassengerCard>
+        ))
+      )}
+
+      {confirmed.length ? (
+        <>
+          <SectionTitle>{t.drive.passengers}</SectionTitle>
+          {confirmed.map((p) => (
+            <PassengerCard key={p.booking_id} p={p}>
+              {p.passenger_phone ? (
+                <Button variant="secondary" label={`${t.drive.call} ${displayKenyanPhone(`+${p.passenger_phone}`)}`} onPress={() => void Linking.openURL(`tel:+${p.passenger_phone}`)} />
+              ) : null}
+            </PassengerCard>
+          ))}
+        </>
+      ) : null}
+
+      {earlier.length ? (
+        <>
+          <SectionTitle>{t.drive.past}</SectionTitle>
+          {earlier.map((p) => <PassengerCard key={p.booking_id} p={p} muted />)}
+        </>
+      ) : null}
+
+      {journey.status === "scheduled" ? (
+        <View style={{ marginTop: space.xl }}>
+          <Notice>{t.drive.payNote}</Notice>
+          <Button variant="quiet" label={t.drive.cancelJourney} loading={busy === "journey"} onPress={cancelJourney} />
+        </View>
+      ) : (
+        <View style={{ marginTop: space.xl }}>
+          <Button variant="secondary" label={t.tabs.home} onPress={() => router.replace("/")} />
+        </View>
+      )}
+    </Screen>
+  );
+}
+
+function PassengerCard({ p, muted = false, children }: { p: Passenger; muted?: boolean; children?: ReactNode }) {
+  const c = useColors();
+  const { t, language } = useI18n();
+  return (
+    <Card style={{ marginBottom: space.md, opacity: muted ? 0.65 : 1 }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space.sm }}>
+        <Text style={[type.subheading, { color: c.text, flex: 1 }]}>{p.passenger_name}</Text>
+        <Text style={[type.caption, { color: c.textMuted }]}>{t.drive.bookingStatuses[p.status]}</Text>
+      </View>
+      <Text style={[type.small, { color: c.textSoft, marginTop: space.xs }]}>
+        {`${t.drive.seatsCount(p.seats)} · ${formatMoney(p.total_minor, p.currency)}`}
+      </Text>
+      <Text style={[type.small, { color: c.textSoft, marginTop: space.xs }]}>
+        {`${t.drive.pickup}: ${p.pickup_name}, ${formatKenyaDateTime(p.pickup_eta, language)}`}
+      </Text>
+      <Text style={[type.small, { color: c.textSoft, marginTop: space.xs }]}>{`${t.drive.dropoff}: ${p.dropoff_name}`}</Text>
+      {p.message ? <Text style={[type.small, { color: c.text, marginTop: space.sm, fontStyle: "italic" }]}>{`“${p.message}”`}</Text> : null}
+      {children ? <View style={{ marginTop: space.md }}>{children}</View> : null}
+    </Card>
+  );
+}
