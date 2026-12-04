@@ -4,6 +4,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
 
+export { feeProblem, parseShillings, type FeeProblem } from "./fees";
+
 export type FeeService = "car" | "motorbike" | "tuktuk" | "ride_share" | "cargo" | "matatu";
 
 export type Wallet = {
@@ -54,16 +56,11 @@ export function useWallet(userId: string | null) {
   return { wallet, failed, reload };
 }
 
-/** What a fee failure means, from the hint the database attaches. */
-export type FeeProblem = "own_short" | "other_short" | null;
-export function feeProblem(error: { hint?: string | null } | null | undefined): FeeProblem {
-  const hint = error?.hint ?? "";
-  return hint === "own_short" || hint === "other_short" ? hint : null;
-}
-
 export class TopUpError extends Error {
-  constructor(message: string, readonly status: number) {
+  readonly status: number;
+  constructor(message: string, status: number) {
     super(message);
+    this.status = status;
   }
 }
 
@@ -96,11 +93,4 @@ export async function topUpStatus(intentId: string): Promise<"pending" | "succee
   if (!supabase) return null;
   const { data } = await supabase.from("payment_intents").select("status").eq("id", intentId).maybeSingle();
   return (data?.status as "pending" | "succeeded" | "failed" | "cancelled" | undefined) ?? null;
-}
-
-/** Whole shillings in the field, or null. */
-export function parseShillings(text: string): number | null {
-  const clean = text.replace(/[,\s]/g, "").replace(/^KES|^KSh/i, "");
-  if (!/^\d{1,6}$/.test(clean)) return null;
-  return Number(clean);
 }

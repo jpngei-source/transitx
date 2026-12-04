@@ -33,6 +33,12 @@ const ICONS: Record<Kind, keyof typeof Ionicons.glyphMap> = {
   ride_driver_cancelled: "refresh-circle-outline",
   wallet_credited: "wallet-outline",
   fee_refunded: "arrow-undo-outline",
+  quote_requested: "pricetags-outline",
+  quote_received: "pricetag-outline",
+  quote_countered: "swap-horizontal-outline",
+  quote_agreed: "checkmark-done-outline",
+  quote_message: "chatbubble-ellipses-outline",
+  seat_price_offered: "swap-horizontal-outline",
 };
 
 // Booking and ride updates and new messages, newest first. Tapping one opens what it is about.
@@ -67,6 +73,15 @@ export default function Inbox() {
     if (!n.read_at) void markRead([n.id]);
     if (n.kind === "wallet_credited" || n.kind === "fee_refunded") {
       router.push("/wallet");
+    } else if (n.kind === "quote_message" && n.data.quote_id) {
+      router.push({ pathname: "/quote-chat/[quote]", params: { quote: n.data.quote_id,
+        name: (n.data.to === "driver" ? n.data.passenger_name : n.data.driver_name) ?? "" } });
+    } else if (n.kind === "quote_agreed" && n.ride_id) {
+      router.push({ pathname: "/ride/[id]", params: { id: n.ride_id } });
+    } else if (n.kind === "quote_requested" || (n.data.to === "driver" && (n.kind === "quote_countered"))) {
+      router.push("/drive/online");
+    } else if ((n.kind === "quote_received" || n.kind === "quote_countered") && n.data.request_id) {
+      router.push({ pathname: "/quotes/[id]", params: { id: n.data.request_id } });
     } else if (n.kind === "ride_requested") {
       router.push("/drive/online");
     } else if (n.kind === "ride_completed" && n.ride_id) {

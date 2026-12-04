@@ -137,12 +137,13 @@ export default function LiveRide() {
       case "in_progress": return { icon: "car-outline" as const, title: t.ondemand.inProgress(ride.dropoff_name), hint: undefined };
       case "completed": return { icon: "checkmark-circle-outline" as const, title: t.ondemand.completed, hint: isDriver ? t.ondemand.collect(fare) : undefined };
       case "no_driver": return { icon: "time-outline" as const, title: t.ondemand.noDriver, hint: t.ondemand.noDriverHint };
+      case "cancelled_by_driver": return { icon: "close-circle-outline" as const, title: t.ondemand.statuses.cancelled_by_driver, hint: isDriver ? undefined : t.ondemand.driverCancelledHint };
       default: return { icon: "close-circle-outline" as const, title: t.ondemand.cancelled, hint: undefined };
     }
   })();
 
   const left = ride.status === "searching" ? secondsLeft(ride.search_expires_at, now) : 0;
-  const tone = ride.status === "no_driver" || ride.status === "cancelled_by_passenger" ? c.textMuted : c.brand;
+  const tone = ride.status === "no_driver" || ride.status === "cancelled_by_passenger" || ride.status === "cancelled_by_driver" ? c.textMuted : c.brand;
   const phone = isDriver ? ride.passenger_phone : ride.driver_phone;
   const showPerson = isDriver || (ride.driver_name && ride.status !== "searching");
 
@@ -216,7 +217,7 @@ export default function LiveRide() {
 
         {ride.status === "completed" ? <Button label={isDriver ? t.ondemand.ratePassenger : t.ondemand.rate} onPress={rate} /> : null}
         {ride.status === "completed" && isDriver ? <Button variant="secondary" label={t.ondemand.drive} onPress={() => router.replace("/drive/online")} /> : null}
-        {!isDriver && (ride.status === "no_driver" || ride.status === "cancelled_by_passenger") ? (
+        {!isDriver && (ride.status === "no_driver" || ride.status === "cancelled_by_passenger" || ride.status === "cancelled_by_driver") ? (
           <Button label={ride.status === "no_driver" ? t.ondemand.tryAgain : t.ondemand.bookAgain}
             onPress={() => router.replace({ pathname: "/ride/request", params: { class: ride.vehicle_class } })} />
         ) : null}

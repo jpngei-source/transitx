@@ -9,7 +9,8 @@ import { supabase } from "../../../lib/supabase";
 import { usePlaces } from "../../../lib/places";
 import { displayKenyanPhone } from "../../../lib/phone";
 import { displayPlate, formatKenyaDateTime, formatMoney, newRequestKey } from "../../../lib/rides";
-import { useWallet } from "../../../lib/wallet";
+import { feeProblem, useWallet, type FeeProblem } from "../../../lib/wallet";
+import { priceToMinor } from "../../../lib/quotes";
 import { space, type, useColors } from "../../../theme/tokens";
 
 type BookingStatus = keyof Strings["travel"]["statuses"];
@@ -22,7 +23,7 @@ type Details = {
 type Rating = { average: string | null; ratings: number };
 type Booking = {
   id: string; seats: number; pickup_name: string; dropoff_name: string; pickup_eta: string; dropoff_eta: string; total_minor: number;
-  currency: string; passenger_pays_both: boolean;
+  currency: string; passenger_pays_both: boolean; offer_by: "driver" | "passenger" | null; price_per_seat_minor: number;
 };
 
 // One ride, seen by a passenger: details, the seat request, then its status.
@@ -45,6 +46,9 @@ export default function Ride() {
   const [sent, setSent] = useState(false);
   const { wallet } = useWallet(session?.user.id ?? null);
   const fee = wallet?.fees_enabled ? wallet.fees.ride_share ?? 0 : 0;
+  const [seatPrice, setSeatPrice] = useState("");
+  const [range, setRange] = useState<{ min_minor: number; max_minor: number } | null>(null);
+  const [feeIssue, setFeeIssue] = useState<FeeProblem>(null);
 
   const load = useCallback(async () => {
     if (!supabase || !session || !params.id) return;
@@ -57,9 +61,12 @@ export default function Ride() {
       .then(({ data }) => setRating((data as Rating[] | null)?.[0] ?? null));
     if (details.my_booking_id) {
       const b = await supabase.from("bookings")
-        .select("id, seats, pickup_name, dropoff_name, pickup_eta, dropoff_eta, total_minor, currency, passenger_pays_both")
+        .select("id, seats, pickup_name, dropoff_name, pickup_eta, dropoff_eta, total_minor, currency, passenger_pays_both, offer_by, price_per_seat_minor")
         .eq("id", details.my_booking_id).maybeSingle();
       setBooking((b.data as Booking | null) ?? null);
+      const rg = await supabase.rpc("seat_price_range", { p_booking: details.my_booking_id });
+      const first = (rg.data as { min_minor: number; max_minor: number }[] | null)?.[0];
+      setRange(first ? { min_minor: Number(first.min_minor), max_minor: Number(first.max_minor) } : null);
     } else setBooking(null);
   }, [session, params.id]);
 
@@ -95,6 +102,32 @@ export default function Ride() {
     setBusy(false);
     if (error) return setFailure(error.message || t.common.error);
     setSent(true);
+    await load();
+  };
+
+  const offerSeatPrice = async () => {
+    if (!booking) return;
+    const minor = priceToMinor(seatPrice);
+    if (minor == null) return setFailure(t.quotes.badPrice);
+    setBusy(true);
+    setFailure(null);
+    const { error } = await supabase!.rpc("offer_seat_price", { p_booking: booking.id, p_price_minor: minor });
+    setBusy(false);
+    if (error) return setFailure(error.message || t.common.error);
+    setSeatPrice("");
+    await load();
+  };
+
+  const acceptSeatPrice = async (payBoth = false) => {
+    if (!booking) return;
+    setBusy(true);
+    setFailure(null);
+    setFeeIssue(null);
+    const { error } = await supabase!.rpc("accept_seat_price", { p_booking: booking.id, p_pay_both: payBoth });
+    setBusy(false);
+    const problem = feeProblem(error);
+    if (problem) setFeeIssue(problem);
+    else if (error) setFailure(error.message || t.common.error);
     await load();
   };
 
@@ -189,6 +222,37 @@ export default function Ride() {
                 <Button variant="secondary" label={t.safety.open} onPress={() => router.push({ pathname: "/safety/[journey]", params: { journey: ride.journey_id } })} />
               </View>
               <Notice>{t.travel.payNote(formatMoney(booking.total_minor, booking.currency))}</Notice>
+              {ride.my_booking_status === "requested" ? (
+                <View style={{ marginBottom: space.md, gap: space.sm }}>
+                  {booking.offer_by === "driver" ? (
+                    <>
+                      <Notice>{t.quotes.seatOfferFromDriver(ride.driver_name, formatMoney(booking.price_per_seat_minor, booking.currency))}</Notice>
+                      {feeIssue ? (
+                        <Notice tone="warning">
+                          {feeIssue === "own_short" ? t.wallet.ownShort(formatMoney(fee, booking.currency)) : t.quotes.driverShort(formatMoney(fee, booking.currency))}
+                        </Notice>
+                      ) : null}
+                      {feeIssue === "own_short" ? (
+                        <Button label={t.wallet.openWallet} onPress={() => router.push("/wallet")} />
+                      ) : feeIssue === "other_short" ? (
+                        <Button label={t.wallet.payBoth(formatMoney(2 * fee, booking.currency))} loading={busy} onPress={() => void acceptSeatPrice(true)} />
+                      ) : (
+                        <Button label={t.quotes.acceptSeatPrice(formatMoney(booking.price_per_seat_minor, booking.currency))} loading={busy}
+                          onPress={() => void acceptSeatPrice()} />
+                      )}
+                    </>
+                  ) : booking.offer_by === "passenger" ? (
+                    <Text style={[type.small, { color: c.textSoft }]}>{t.quotes.seatOfferWaitingDriver(formatMoney(booking.price_per_seat_minor, booking.currency))}</Text>
+                  ) : null}
+                  {booking.offer_by !== "passenger" ? (
+                    <>
+                      <Field label={t.quotes.offerPerSeat} keyboardType="number-pad" value={seatPrice} onChangeText={setSeatPrice}
+                        help={range ? t.quotes.seatRange(formatMoney(range.min_minor, booking.currency), formatMoney(range.max_minor, booking.currency)) : undefined} />
+                      <Button variant="secondary" label={t.quotes.sendOffer} disabled={busy || !seatPrice} onPress={() => void offerSeatPrice()} />
+                    </>
+                  ) : null}
+                </View>
+              ) : null}
               {fee > 0 && ride.my_booking_status === "requested" ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, marginBottom: space.md }}>
                   <View style={{ flex: 1 }}>
