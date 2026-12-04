@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   dayLabel, displayPlate, distanceM, filterPlaces, formatKenyaDateTime, formatMoney, isKenyanPlate, kenyaDateTime,
-  kenyaDay, newRequestKey, normalisePlate, parseMoney, parseTime, routeCoordinates, routeLengthM, upcomingDays,
+  kenyaDay, mergePlaces, newRequestKey, normalisePlate, parseMoney, parseTime, routeCoordinates, routeLengthM, upcomingDays,
 } from "../apps/mobile/src/lib/rides.ts";
 
 test("money is shown in shillings from cents", () => {
@@ -108,4 +108,12 @@ test("distances read naturally", async () => {
   assert.equal(formatDistance(337), "350 m");
   assert.equal(formatDistance(2420), "2.4 km");
   assert.equal(formatDistance(14800), "15 km");
+});
+
+test("place suggestions keep the main towns first and add server matches without repeats", () => {
+  const p = (id: string, name: string, region: string) => ({ id, name, region });
+  const local = [p("a", "Nakuru", "Nakuru")];
+  const remote = [p("x", "Nakuru", "Nakuru"), p("y", "Eldama Ravine", "Baringo"), p("a", "Nakuru", "Nakuru"), p("z", "Kabimoi", "Baringo")];
+  assert.deepEqual(mergePlaces(local, remote, 8).map((x) => x.id), ["a", "y", "z"]);
+  assert.deepEqual(mergePlaces(local, remote, 2).map((x) => x.id), ["a", "y"]);
 });
