@@ -42,7 +42,7 @@ export default function PublishJourney() {
   const loadVehicles = useCallback(async () => {
     if (!supabase || !session) return;
     const { data, error } = await supabase
-      .from("vehicles").select("id, make, model, colour, seats").eq("owner_id", session.user.id).eq("active", true).not("category", "in", "(light_truck,lorry,trailer)").order("created_at");
+      .from("vehicles").select("id, make, model, colour, seats").eq("owner_id", session.user.id).eq("active", true).not("category", "in", "(light_truck,lorry,trailer,matatu,bus)").order("created_at");
     if (error) return setFailure(t.common.error);
     const list = data as Vehicle[];
     setVehicles(list);

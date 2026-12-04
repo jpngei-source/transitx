@@ -3,7 +3,7 @@
 
 export const services = {
   rideSharing: true, // Phase 2
-  publicTransport: false, // Phase 3
+  publicTransport: true, // Matatu and bus: operators' routes, fixed fares, seat booking
   onDemand: true, // Phase 3: taxi, boda boda and tuk-tuk now
   cargo: true, // Phase 4: quotes, negotiation and return trips
 } as const;

@@ -1,6 +1,6 @@
 /** What a notification carries, written by the database (see the inbox migration). */
 export type NoticeData = {
-  to?: "driver" | "passenger" | "admin" | "owner" | "provider"; passenger_name?: string; driver_name?: string; sender_name?: string; preview?: string;
+  to?: "driver" | "passenger" | "admin" | "owner" | "provider" | "operator"; passenger_name?: string; driver_name?: string; sender_name?: string; preview?: string;
   pickup?: string; dropoff?: string; origin?: string; destination?: string; seats?: number; reason?: string | null;
   passengers?: number; name?: string; phone?: string | null; role?: "driver" | "passenger" | null;
   vehicle_class?: VehicleClass; fare_minor?: number; currency?: string; vehicle?: string | null; plate?: string | null;
@@ -9,6 +9,7 @@ export type NoticeData = {
   level?: number; of?: number; rule?: AbuseRule; days?: number | null; note?: string; overturned?: boolean;
   cargo_request_id?: string; cargo_quote_id?: string; cargo_job_id?: string | null; owner_name?: string; provider_name?: string;
   weight_kg?: number; cargo_type?: CargoType; on_the_way?: boolean;
+  departure_id?: string; transit_booking_id?: string; route?: string; when?: string;
 };
 export type CargoType = "general" | "household" | "building_materials" | "farm_produce" | "livestock" | "fragile" | "perishable" | "machinery" | "other";
 /** The patterns the abuse checks look for (see the abuse checks migration). */
@@ -20,6 +21,15 @@ const ksh = (minor?: number) => `KSh ${Math.round((minor ?? 0) / 100).toLocaleSt
 
 /** What the safety screens put in a text message. */
 export type TripText = { route: string; when: string; driver: string; car: string; link: string | null };
+// "Tue 8 Dec, 07:30" in Kenya time, as formatKenyaDateTime in lib/rides (kept here so the strings stay import-free).
+const when = (iso?: string) => {
+  if (!iso) return "";
+  const d = new Date(Date.parse(iso) + 3 * 3_600_000);
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const hm = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+  return `${days[d.getUTCDay()]} ${d.getUTCDate()} ${months[d.getUTCMonth()]}, ${hm}`;
+};
 const n = (count: number | undefined, word: string) => `${count ?? 1} ${word}${count === 1 || count === undefined ? "" : "s"}`;
 
 const enRules: Record<AbuseRule, string> = {
@@ -183,6 +193,9 @@ export const en = {
       cargo_collected: (d: NoticeData) => `${d.provider_name} has collected your cargo and is on the way to ${d.dropoff}.`,
       cargo_delivered: (d: NoticeData) => `${d.provider_name} has delivered your cargo to ${d.dropoff}. How did it go?`,
       cargo_cancelled: (d: NoticeData) => `${d.to === "provider" ? d.owner_name : d.provider_name} cancelled the cargo job to ${d.dropoff}.${d.reason ? ` “${d.reason}”` : ""} Your fee is back in your wallet.`,
+      transit_booked: (d: NoticeData) => `${d.passenger_name} booked ${n(d.seats, "seat")} on ${d.route}: ${d.pickup} to ${d.dropoff}, ${when(d.when)}.`,
+      transit_booking_cancelled: (d: NoticeData) => `${d.passenger_name} cancelled ${n(d.seats, "seat")} from ${d.pickup}, ${when(d.when)}. Your fee is back in your wallet.`,
+      transit_cancelled: (d: NoticeData) => `Your ${d.route} trip from ${d.pickup}, ${when(d.when)}, was cancelled by the operator.${d.reason ? ` “${d.reason}”` : ""} Your Sojona fee is back in your wallet.`,
       sos_raised: (d: NoticeData) =>
         `SOS from ${d.name}${d.role ? `, ${d.role === "driver" ? "the driver" : "a passenger"}` : ""}${d.phone ? ` (0${d.phone.slice(3)})` : ""}. Call them now.`,
     },
@@ -327,7 +340,7 @@ export const en = {
     noVehicles: "No vehicles yet",
     noVehiclesHint: "Add the car you'll use for ride sharing. Passengers see its colour, make and model; the plate is shown only once you confirm them.",
     category: "Type",
-    categories: { saloon: "Saloon", hatchback: "Hatchback", station_wagon: "Station wagon", suv: "SUV", van: "Van", pickup: "Pick-up", motorbike: "Motorbike (boda boda)", tuktuk: "Tuk-tuk", light_truck: "Canter / light truck", lorry: "Lorry", trailer: "Trailer / prime mover" },
+    categories: { saloon: "Saloon", hatchback: "Hatchback", station_wagon: "Station wagon", suv: "SUV", van: "Van", pickup: "Pick-up", motorbike: "Motorbike (boda boda)", tuktuk: "Tuk-tuk", light_truck: "Canter / light truck", lorry: "Lorry", trailer: "Trailer / prime mover", matatu: "Matatu / minibus", bus: "Bus" },
     capacity: "Carrying capacity (kg)",
     capacityHelp: "Needed to carry cargo. For example, a pick-up 1,000 kg, a canter 3,500 kg.",
     capacityRequired: "Enter how much it can carry, from 10 to 60,000 kg.",
@@ -802,6 +815,119 @@ export const en = {
     removeTrip: "Remove",
     tripLine: (from: string, to: string, day: string, kg: string) => `${from} → ${to} · ${day} · ${kg} free`,
     tripInvalid: "Choose both places, a vehicle and the space you have, up to its capacity.",
+  },
+  transit: {
+    title: "Bus & matatu",
+    intro: "Book a seat at the operator's fare. You pay the fare to the crew as usual; Sojona only charges its fee.",
+    from: "Board at", to: "Get off at", day: "Day", today: "Today", tomorrow: "Tomorrow",
+    search: "Find departures",
+    results: "Departures",
+    none: "No departures found",
+    noneHint: "Try another day, or places on a main route. Operators add new departures every day.",
+    yourTickets: "Your tickets",
+    noTickets: "No tickets yet",
+    kinds: { matatu: "Matatu", bus: "Bus", shuttle: "Shuttle" } as Record<string, string>,
+    routeLabel: (number: string | null, name: string) => (number ? `${number} · ${name}` : name),
+    boardLine: (from: string, at: string, to: string, arrive: string) => `${from} ${at} → ${to} ${arrive}`,
+    seatsLeft: (n: number) => (n === 1 ? "1 seat left" : `${n} seats left`),
+    walk: (m: string, place: string) => `Stage ${m} from ${place}`,
+    perSeat: (p: string) => `${p} a seat`,
+    // Booking
+    bookTitle: "Book seats",
+    seats: "Seats",
+    fare: "Fare to pay the crew",
+    feeNow: (fee: string) => `Sojona fee ${fee}, taken from your wallet when you book. The operator pays the same.`,
+    noFee: "Booking is free during the launch period.",
+    operatorShort: (fee: string) => `This operator's wallet can't cover their ${fee} fee right now. You can pay both fees to book.`,
+    payBoth: (fee: string) => `Pay both fees (${fee})`,
+    book: (total: string) => `Book · ${total} fare`,
+    // Ticket
+    ticketTitle: "Ticket",
+    reference: "Show this at boarding",
+    statuses: {
+      confirmed: "Booked", boarded: "On board", no_show: "Missed", cancelled_by_passenger: "You cancelled",
+      cancelled_by_operator: "Cancelled by the operator",
+    } as Record<string, string>,
+    boardAt: (place: string, at: string) => `Board at ${place}, ${at}`,
+    getOff: (place: string) => `Get off at ${place}`,
+    payCrew: (total: string, seats: string) => `Pay ${total} to the crew (${seats}).`,
+    callOperator: "Call the operator",
+    callCrew: "Call the crew",
+    cancel: "Cancel booking",
+    cancelHelp: "If you cancel, your Sojona fee isn't returned. The operator's is.",
+    cancelReason: "Reason (optional)",
+    keep: "Keep my booking",
+    cancelledReason: (r: string) => `Reason: ${r}`,
+    // Operator
+    driveTitle: "Matatu & bus",
+    driveHint: "Routes, fares, departures and passengers",
+    needChecks: "To sell seats, complete the public transport operator checks: SACCO or operator registration, NTSA PSV licence, inspection and PSV insurance.",
+    needVehicle: "Add a matatu or bus first.",
+    addVehicle: "Add a matatu or bus",
+    departures: "Departures",
+    noDepartures: "No departures yet",
+    noDeparturesHint: "Post a departure and passengers can book seats on it.",
+    postDeparture: "Post a departure",
+    routes: "Routes",
+    noRoutes: "No routes yet",
+    noRoutesHint: "Add a route with its stages and fares. Passengers find it by the stages it passes.",
+    newRoute: "New route",
+    returnRoute: "Add the return route",
+    returnAdded: "Return route added.",
+    changeFares: "Change fares",
+    stopSelling: "Stop selling",
+    sellAgain: "Sell again",
+    shortest: (p: string) => `shortest hop ${p}`,
+    psvSeatsHelp: (max: number) => `Passenger seats, not counting the driver. Up to ${max}.`,
+    psvSeatsInvalid: (max: number) => `Enter the passenger seats, from 1 to ${max}.`,
+    upcoming: (n: number) => (n === 1 ? "1 upcoming departure" : `${n} upcoming departures`),
+    stagesLine: (names: string[]) => names.join(" → "),
+    departureLine: (at: string, booked: number, offered: number) => `${at} · ${booked} of ${offered} seats booked`,
+    departureStatuses: { scheduled: "Scheduled", departed: "On the road", completed: "Arrived", cancelled: "Cancelled" } as Record<string, string>,
+    // Route editor
+    kind: "Type",
+    number: "Route number (optional)",
+    name: "Route name",
+    namePlaceholder: "e.g. Ngong – CBD",
+    minFare: "Shortest-hop fare (KSh)",
+    minFareHelp: "The least anyone pays, however short the hop.",
+    stagesTitle: "Stages, in order",
+    stagesHelp: "For each stage, the minutes and the fare from the first stage. A passenger pays the difference between their two stages, and never less than the shortest-hop fare.",
+    stage: (n: number) => `Stage ${n}`,
+    minutes: "Minutes from start",
+    fareFromStart: "Fare from start (KSh)",
+    addStage: "Add a stage",
+    saveRoute: "Save route",
+    saveFares: "Save fares",
+    faresSaved: "Fares saved. Seats already booked keep their fare.",
+    routeInvalid: "Give the route a name, the shortest-hop fare, and at least two stages with minutes and fares that don't go down.",
+    // Post a departure
+    route: "Route",
+    vehicle: "Vehicle",
+    time: "Leaves the first stage at",
+    repeat: "Repeat",
+    repeatDays: (n: number) => (n === 1 ? "Once" : `${n} days`),
+    seatsOffered: "Seats to sell on Sojona",
+    seatsOfferedHelp: (n: number) => `Up to ${n}. Keep some back for people who board at the stage.`,
+    crewPhone: "Crew phone (optional)",
+    crewPhoneHelp: "Shown to booked passengers so they can find the vehicle.",
+    note: "Note for passengers (optional)",
+    notePlaceholder: "e.g. Leaves from the Total petrol station stage",
+    post: "Post departure",
+    posted: (n: number) => (n === 1 ? "Departure posted." : `${n} departures posted.`),
+    postInvalid: "Choose a route, a vehicle, a time at least 10 minutes from now, and the seats to sell.",
+    phoneInvalid: "Enter a Kenyan mobile number, or leave it empty.",
+    // Manifest
+    manifestTitle: "Passengers",
+    noPassengers: "No bookings yet",
+    boarded: "Boarded",
+    noShow: "Didn't come",
+    markLeft: "Mark as left",
+    markArrived: "Mark as arrived",
+    cancelDeparture: "Cancel this departure",
+    cancelDepartureHelp: "Every booked passenger is told and gets their Sojona fee back. Your fees for these bookings aren't returned.",
+    cancelDepartureReason: "Reason, sent to passengers",
+    passengerLine: (seats: string, from: string, to: string) => `${seats} · ${from} → ${to}`,
   },
   common: {
     loading: "Loading…",

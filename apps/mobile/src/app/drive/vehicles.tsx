@@ -8,13 +8,16 @@ import { supabase } from "../../lib/supabase";
 import { displayPlate, isKenyanPlate, normalisePlate } from "../../lib/rides";
 import { CAPACITY_VEHICLES, GOODS_VEHICLES, parseKg } from "../../lib/cargo";
 import { services } from "../../features";
+import { PSV_MAX_SEATS, PSV_VEHICLES } from "../../lib/transit";
 import { space, type, useColors } from "../../theme/tokens";
 
 const CATEGORIES = ["saloon", "hatchback", "station_wagon", "suv", "van", "pickup", "motorbike", "tuktuk",
-  ...(services.cargo ? GOODS_VEHICLES : [])] as const;
+  ...(services.cargo ? GOODS_VEHICLES : []), ...(services.publicTransport ? PSV_VEHICLES : [])] as const;
 // Passenger seats each type may carry (a boda boda one, a tuk-tuk up to three).
 const MAX_SEATS: Record<string, number> = { motorbike: 1, tuktuk: 3 };
-type Category = (typeof CATEGORIES)[number] | (typeof GOODS_VEHICLES)[number];
+type Category = (typeof CATEGORIES)[number] | (typeof GOODS_VEHICLES)[number] | (typeof PSV_VEHICLES)[number];
+// Matatus and buses have more seats than a chip row can show, so their seats are typed.
+const isPsv = (k: string) => (PSV_VEHICLES as readonly string[]).includes(k);
 // Trucks carry goods only, so they take no passenger seats and need a carrying capacity.
 const isGoods = (k: string) => (GOODS_VEHICLES as readonly string[]).includes(k);
 const carries = (k: string) => (CAPACITY_VEHICLES as readonly string[]).includes(k);
@@ -89,6 +92,7 @@ export default function Vehicles() {
             setAdding(false);
             await load();
             if (isGoods(category)) router.replace("/drive/cargo");
+            else if (isPsv(category)) router.replace("/drive/transit");
             else if (vehicles.length === 0) router.replace("/drive/publish");
           }}
         />
@@ -109,6 +113,7 @@ function AddVehicle({ ownerId, onSaved }: { ownerId: string; onSaved: (category:
   const [seats, setSeats] = useState(3);
   const [year, setYear] = useState("");
   const [capacity, setCapacity] = useState("");
+  const [psvSeats, setPsvSeats] = useState("14");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -121,6 +126,10 @@ function AddVehicle({ ownerId, onSaved }: { ownerId: string; onSaved: (category:
     if (!isKenyanPlate(plate)) e.plate = t.drive.plateInvalid;
     const y = year.trim() ? Number(year.trim()) : null;
     if (y !== null && (!Number.isInteger(y) || y < 1980 || y > new Date().getFullYear() + 1)) e.year = t.drive.yearInvalid;
+    const psvSeatCount = isPsv(category) && /^\d{1,2}$/.test(psvSeats.trim()) ? Number(psvSeats.trim()) : null;
+    if (isPsv(category) && (psvSeatCount === null || psvSeatCount < 1 || psvSeatCount > PSV_MAX_SEATS[category])) {
+      e.psvSeats = t.transit.psvSeatsInvalid(PSV_MAX_SEATS[category]);
+    }
     // Capacity is required for trucks and optional for vans and pick-ups (needed only to carry cargo).
     const kg = capacity.trim() ? parseKg(capacity) : null;
     const tooSmall = kg != null && kg < 10;
@@ -132,7 +141,7 @@ function AddVehicle({ ownerId, onSaved }: { ownerId: string; onSaved: (category:
     setFailure(null);
     const { error } = await supabase!.from("vehicles").insert({
       owner_id: ownerId, category, make: make.trim(), model: model.trim(), colour: colour.trim(),
-      plate: normalisePlate(plate), seats: isGoods(category) ? 1 : seats, year: y, capacity_kg: carries(category) ? kg : null,
+      plate: normalisePlate(plate), seats: isGoods(category) ? 1 : isPsv(category) ? psvSeatCount ?? 1 : seats, year: y, capacity_kg: carries(category) ? kg : null,
     });
     setBusy(false);
     if (error) return setFailure(error.code === "23505" ? t.drive.plateDuplicate : t.common.error);
@@ -155,7 +164,10 @@ function AddVehicle({ ownerId, onSaved }: { ownerId: string; onSaved: (category:
         label={t.drive.plate} placeholder={t.drive.platePlaceholder} help={t.drive.plateHelp} error={errors.plate}
         value={plate} onChangeText={setPlate} autoCapitalize="characters" autoCorrect={false} maxLength={10}
       />
-      {isGoods(category) ? null : (
+      {isPsv(category) ? (
+        <Field label={t.drive.seats} help={t.transit.psvSeatsHelp(PSV_MAX_SEATS[category])} value={psvSeats} onChangeText={setPsvSeats}
+          keyboardType="number-pad" maxLength={2} error={errors.psvSeats} />
+      ) : isGoods(category) ? null : (
         <ChipGroup<number>
           label={t.drive.seats}
           value={seats}
