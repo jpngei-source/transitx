@@ -14,6 +14,7 @@ import { minutes } from "../../lib/ondemand";
 import { CLASS_ART, VehicleArt } from "../../components/VehicleArt";
 import { inboxChanged } from "../../lib/inbox";
 import { feeProblem, type FeeProblem } from "../../lib/wallet";
+import { isRestricted } from "../../lib/fees";
 import type { OpenQuoteRequest } from "../../lib/quotes";
 import { DriverQuotes } from "../../components/DriverQuotes";
 import { radius, space, type, useColors } from "../../theme/tokens";
@@ -210,6 +211,7 @@ export default function DriveOnline() {
 
       {lapsed ? <View style={{ marginTop: space.md }}><Notice tone="warning">{t.ondemand.expired}</Notice></View> : null}
       {failure ? <View style={{ marginTop: space.md }}><Notice tone="danger">{failure}</Notice></View> : null}
+      {failure && isRestricted(failure) ? <Button variant="quiet" label={t.standing.seeStanding} onPress={() => router.push("/standing")} /> : null}
 
       {!online ? (
         vehicles.length === 0 ? (

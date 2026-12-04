@@ -6,7 +6,10 @@ export type NoticeData = {
   vehicle_class?: VehicleClass; fare_minor?: number; currency?: string; vehicle?: string | null; plate?: string | null;
   amount_minor?: number; balance_minor?: number; receipt?: string | null;
   request_id?: string; quote_id?: string; ride_id?: string | null; price_minor?: number; negotiated?: boolean;
+  level?: number; of?: number; rule?: AbuseRule; days?: number | null; note?: string; overturned?: boolean;
 };
+/** The patterns the abuse checks look for (see the abuse checks migration). */
+export type AbuseRule = "cancel_after_reveal" | "abandoned_negotiation" | "number_share";
 export type VehicleClass = "car" | "motorbike" | "tuktuk";
 
 /** KSh 1,250 from 125000 cents, for notices. */
@@ -15,6 +18,12 @@ const ksh = (minor?: number) => `KSh ${Math.round((minor ?? 0) / 100).toLocaleSt
 /** What the safety screens put in a text message. */
 export type TripText = { route: string; when: string; driver: string; car: string; link: string | null };
 const n = (count: number | undefined, word: string) => `${count ?? 1} ${word}${count === 1 || count === undefined ? "" : "s"}`;
+
+const enRules: Record<AbuseRule, string> = {
+  cancel_after_reveal: "Cancelling soon after a link-up, once the other person's number has been shared.",
+  abandoned_negotiation: "Haggling with the same person and then walking away, again and again.",
+  number_share: "Trying to share a phone number in chat before a link-up.",
+};
 
 export const en = {
   tabs: { home: "Home", trips: "Trips", inbox: "Inbox", account: "Account" },
@@ -159,6 +168,10 @@ export const en = {
         d.to === "driver" ? `${d.passenger_name} offered ${ksh(d.price_minor)} a seat to ${d.dropoff}.` : `${d.driver_name} asks ${ksh(d.price_minor)} a seat. Accept or offer another price.`,
       wallet_credited: (d: NoticeData) => `${ksh(d.amount_minor)} added to your wallet${d.receipt ? ` (M-Pesa ${d.receipt})` : ""}. Balance ${ksh(d.balance_minor)}.`,
       fee_refunded: (d: NoticeData) => `The other person cancelled, so your ${ksh(d.amount_minor)} Sojona fee is back in your wallet.`,
+      account_warning: (d: NoticeData) => `Warning ${d.level} of ${d.of}: ${d.rule ? enRules[d.rule] : ""} Tap to see what this means.`,
+      account_restricted: (d: NoticeData) => `Your account is restricted for ${n(d.days ?? 0, "day")}. “${d.note}” You can appeal.`,
+      account_case_closed: (d: NoticeData) => `An administrator looked at your account and took no action. “${d.note}”`,
+      appeal_decided: (d: NoticeData) => d.overturned ? `Your appeal was accepted and the restriction is lifted. “${d.note}”` : `Your appeal was looked at and the restriction stays. “${d.note}”`,
       sos_raised: (d: NoticeData) =>
         `SOS from ${d.name}${d.role ? `, ${d.role === "driver" ? "the driver" : "a passenger"}` : ""}${d.phone ? ` (0${d.phone.slice(3)})` : ""}. Call them now.`,
     },
@@ -187,6 +200,10 @@ export const en = {
     contactsHint: "People to text if something goes wrong on a trip",
     wallet: "Wallet",
     walletHint: (balance: string) => `Balance ${balance} · top up with M-Pesa`,
+    standing: "Account standing",
+    standingHint: "Warnings, restrictions and appeals",
+    standingWarned: (count: number) => `${n(count, "warning")} in the last 90 days`,
+    standingRestricted: "Restricted. Tap to see why or to appeal",
     language: "Language",
     mode: "App mode",
     signOut: "Sign out",
@@ -625,6 +642,37 @@ export const en = {
     seatOfferFromPassenger: (name: string, p: string) => `${name} offers ${p} a seat.`,
     seatOfferWaiting: (p: string) => `You asked ${p} a seat. Waiting for the passenger.`,
     counterPerSeat: "Your price per seat",
+  },
+  standing: {
+    title: "Account standing",
+    good: "Your account is in good standing",
+    goodHint: "Thanks for keeping trips on Sojona. Nothing needs your attention.",
+    why: "Sojona is free to use until you link up, then each side pays a small fee. These checks keep that fair for drivers and passengers who play by the rules. They count only patterns, never what you write.",
+    rulesTitle: "What we look for (over 30 days)",
+    rules: enRules,
+    ruleLimits: ["3 quick cancellations", "5 with the same person", "3 attempts"],
+    steps: "The first two times you get a warning here. After that an administrator looks at your account and may restrict it for a few days. You can appeal any restriction.",
+    warningsTitle: "Your warnings",
+    warning: (level: number, of: number) => `Warning ${level} of ${of}`,
+    underReview: "An administrator is looking at your account",
+    underReviewHint: "Nothing is restricted. You'll get a message in your inbox when they decide.",
+    restricted: (until: string) => `Restricted until ${until}`,
+    restrictedHint: "You can't request rides or quotes, go online, or link up until then. Trips already under way, your wallet and your messages still work.",
+    lifted: "Restriction lifted",
+    dismissed: "Looked at, no action taken",
+    adminNote: (note: string) => `Administrator's note: “${note}”`,
+    appealTitle: "Appeal",
+    appealHelp: "Tell us what happened, in 10 to 1,000 characters. Someone other than the person who decided will answer.",
+    appealLabel: "What happened",
+    appealSend: "Send appeal",
+    appealTooShort: "Write at least 10 characters.",
+    appealSent: "Appeal sent. You'll get a message in your inbox with the answer.",
+    appealPending: "Your appeal is waiting for an answer",
+    appealUpheld: "Your appeal was looked at and the restriction stays",
+    appealOverturned: "Your appeal was accepted",
+    appealNote: (note: string) => `Answer: “${note}”`,
+    restrictedError: "Your account is restricted at the moment.",
+    seeStanding: "See account standing",
   },
   common: {
     loading: "Loading…",

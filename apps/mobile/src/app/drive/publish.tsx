@@ -11,6 +11,7 @@ import {
   dayLabel, formatMoney, kenyaDateTime, parseMoney, parseTime, routeCoordinates, routeLengthM, upcomingDays, type Place,
 } from "../../lib/rides";
 import { space, type, useColors } from "../../theme/tokens";
+import { isRestricted } from "../../lib/fees";
 
 type Vehicle = { id: string; make: string; model: string; colour: string; seats: number };
 type Range = { min_minor: number; max_minor: number; suggested_minor: number; currency: string };
@@ -203,6 +204,7 @@ export default function PublishJourney() {
 
       <Notice>{t.drive.payNote}</Notice>
       {failure ? <Notice tone="danger">{failure}</Notice> : null}
+      {failure && isRestricted(failure) ? <Button variant="quiet" label={t.standing.seeStanding} onPress={() => router.push("/standing")} /> : null}
       <Button label={t.drive.publish} loading={busy} disabled={vehicles.length === 0} onPress={() => void publish()} />
     </Screen>
   );

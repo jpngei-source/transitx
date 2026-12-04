@@ -8,6 +8,7 @@ import { formatDistance, formatMoney } from "../lib/rides";
 import { minutes } from "../lib/ondemand";
 import { countdown, priceToMinor, type OpenQuoteRequest } from "../lib/quotes";
 import { feeProblem, type FeeProblem } from "../lib/wallet";
+import { isRestricted } from "../lib/fees";
 import { CLASS_ART, VehicleArt } from "./VehicleArt";
 import { radius, space, type, useColors } from "../theme/tokens";
 
@@ -97,6 +98,9 @@ export function DriverQuotes({ items, onChanged }: { items: OpenQuoteRequest[]; 
               </View>
             ) : null}
             {failure?.id === r.request_id ? <View style={{ marginTop: space.md }}><Notice tone="danger">{failure.text}</Notice></View> : null}
+            {failure?.id === r.request_id && isRestricted(failure.text) ? (
+              <Button variant="quiet" label={t.standing.seeStanding} onPress={() => router.push("/standing")} />
+            ) : null}
 
             {!quoted || !passengerTurn ? (
               <View style={{ marginTop: space.md, gap: space.sm }}>

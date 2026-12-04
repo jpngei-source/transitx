@@ -9,6 +9,9 @@ type Settings = { fees_enabled: boolean; currency: string; topup_min_minor: numb
 type Fee = { service: string; fee_minor: number; updated_at: string };
 type Revenue = { service: string; connections: number; charged_minor: number; refunded_minor: number; net_minor: number };
 type Person = { id: string; display_name: string; phone: string | null };
+type Day = { day: string; connections: number; net_minor: number };
+type Found = { source: "wallet" | "mpesa"; created_at: string; user_name: string; user_phone: string | null; kind: string;
+  amount_minor: number; reference: string; detail: string | null };
 type Entry = {
   id: string; kind: string; amount_minor: number; balance_after: number; reference: string; description: string;
   reason: string | null; created_at: string;
@@ -56,6 +59,9 @@ export default function Wallets() {
   const [feeDrafts, setFeeDrafts] = useState<Record<string, string>>({});
   const [limits, setLimits] = useState({ min: "", max: "" });
   const [revenue, setRevenue] = useState<Record<string, Revenue[]>>({});
+  const [daily, setDaily] = useState<Day[]>([]);
+  const [txQuery, setTxQuery] = useState("");
+  const [found, setFound] = useState<Found[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -84,7 +90,17 @@ export default function Wallets() {
     const bad = results.find((r) => r.error);
     if (bad?.error) return setError(bad.error.message);
     setRevenue(Object.fromEntries(PERIODS.map((p, i) => [p.label, results[i].data as Revenue[]])));
+    const d = await supabase!.rpc("fee_revenue_daily", { p_days: 30 });
+    if (d.error) return setError(d.error.message);
+    setDaily((d.data as Day[]).map((x) => ({ ...x, connections: Number(x.connections), net_minor: Number(x.net_minor) })));
   }, []);
+
+  const searchTransactions = async () => {
+    setError(null);
+    const { data, error: e } = await supabase!.rpc("admin_search_transactions", { p_query: txQuery.trim() });
+    if (e) return setError(e.message);
+    setFound(data as Found[]);
+  };
 
   useEffect(() => { void load(); }, [load]);
 
@@ -210,6 +226,41 @@ export default function Wallets() {
                   ))}
                 </tbody>
               </table>
+            ) : null}
+            <DailyChart days={daily} currency={currency} />
+          </section>
+
+          <section className="card">
+            <h2 style={{ marginTop: 0 }}>Find a transaction</h2>
+            <p className="muted small">
+              Search by Sojona reference (FEE-…, TOP-…, REF-…), M-Pesa receipt, phone number or name. Searches are recorded in the audit log.
+            </p>
+            <form className="row" onSubmit={(e) => { e.preventDefault(); void searchTransactions(); }}>
+              <input style={{ flex: "1 1 260px" }} placeholder="e.g. SKA1B2C3D4, FEE-3F2A…, 0712 345 678" value={txQuery}
+                aria-label="Reference, receipt, phone or name" onChange={(e) => setTxQuery(e.target.value)} />
+              <button className="btn" disabled={txQuery.trim().length < 3}>Search</button>
+            </form>
+            {found ? (
+              found.length === 0 ? <p className="muted">Nothing found.</p> : (
+                <table style={{ marginTop: 12 }}>
+                  <thead><tr><th>When</th><th>Who</th><th>What</th><th>Amount</th><th>Reference</th></tr></thead>
+                  <tbody>
+                    {found.map((f, i) => (
+                      <tr key={`${f.reference}-${i}`}>
+                        <td className="small">{formatDateTime(f.created_at)}</td>
+                        <td>{f.user_name}<div className="muted small">{f.user_phone ?? ""}</div></td>
+                        <td>
+                          <span className="tag">{f.source === "mpesa" ? "M-Pesa" : KIND_LABELS[f.kind] ?? f.kind}</span>
+                          {f.source === "mpesa" ? ` ${f.kind.replace(":", " · ")}` : null}
+                          {f.detail ? <div className="muted small">{f.detail}</div> : null}
+                        </td>
+                        <td>{`${f.source === "wallet" && Number(f.amount_minor) > 0 ? "+" : ""}${money(f.amount_minor, currency)}`}</td>
+                        <td className="small"><code>{f.reference}</code></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )
             ) : null}
           </section>
 
@@ -345,5 +396,32 @@ export default function Wallets() {
         </div>
       ) : null}
     </>
+  );
+}
+
+/** Net fee income for each of the last 30 days (Nairobi time), as simple bars with exact values on hover. */
+function DailyChart({ days, currency }: { days: Day[]; currency: string }) {
+  if (days.length === 0) return null;
+  const max = Math.max(...days.map((d) => d.net_minor), 1);
+  const total = days.reduce((s, d) => s + d.net_minor, 0);
+  const label = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-KE", { day: "numeric", month: "short", timeZone: "UTC" });
+  return (
+    <figure style={{ margin: "20px 0 0" }}>
+      <figcaption className="row" style={{ justifyContent: "space-between", marginBottom: 8 }}>
+        <strong>Net fee income per day, last 30 days</strong>
+        <span className="muted small">{`${money(total, currency)} in total`}</span>
+      </figcaption>
+      <div role="img" aria-label={`Daily net fee income. Highest day ${money(max, currency)}.`}
+        style={{ display: "flex", alignItems: "flex-end", gap: 3, height: 120, borderBottom: "1px solid var(--line)" }}>
+        {days.map((d) => (
+          <div key={d.day} title={`${label(d.day)}: ${money(d.net_minor, currency)} from ${d.connections} link-up${d.connections === 1 ? "" : "s"}`}
+            style={{ flex: 1, minWidth: 4, height: `${Math.max((d.net_minor / max) * 100, d.net_minor > 0 ? 3 : 0)}%`,
+              background: "var(--brand)", borderRadius: "3px 3px 0 0" }} />
+        ))}
+      </div>
+      <div className="row muted small" style={{ justifyContent: "space-between", marginTop: 4 }}>
+        <span>{label(days[0].day)}</span><span>{label(days[days.length - 1].day)}</span>
+      </div>
+    </figure>
   );
 }

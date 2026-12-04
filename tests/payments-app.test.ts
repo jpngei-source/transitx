@@ -33,3 +33,18 @@ test("fee errors are recognised from the database hint", () => {
   assert.equal(feeProblem({ hint: "something else" }), null);
   assert.equal(feeProblem(null), null);
 });
+
+test("a restricted account is recognised from the database hint or message, and only while it lasts", async () => {
+  const { isRestricted, restrictedNow } = await import("../apps/mobile/src/lib/fees.ts");
+  assert.equal(isRestricted({ hint: "restricted", message: "x" }), true);
+  assert.equal(isRestricted({ message: "Your account is restricted at the moment. See Account > Account standing" }), true);
+  assert.equal(isRestricted("This account is restricted at the moment, so this trip can't go ahead"), true);
+  assert.equal(isRestricted({ hint: "own_short", message: "Top up your wallet" }), false);
+  assert.equal(isRestricted(null), false);
+  const now = Date.parse("2026-12-04T12:00:00Z");
+  assert.equal(restrictedNow({ case_status: "restricted", restricted_until: "2026-12-05T12:00:00Z" }, now), true);
+  assert.equal(restrictedNow({ case_status: "restricted", restricted_until: "2026-12-04T11:59:00Z" }, now), false, "ended");
+  assert.equal(restrictedNow({ case_status: "lifted", restricted_until: "2026-12-05T12:00:00Z" }, now), false);
+  assert.equal(restrictedNow({ case_status: "open", restricted_until: null }, now), false, "under review is not restricted");
+  assert.equal(restrictedNow(null, now), false);
+});
