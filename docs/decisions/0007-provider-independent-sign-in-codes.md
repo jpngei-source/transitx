@@ -15,7 +15,7 @@ Supabase decides to send. Owning the code closes both gaps.
 
 ## Decisions
 
-1. **TransitX owns the code.** `otp-request` makes a uniformly random 6-digit code, stores only an
+1. **Sojona owns the code.** `otp-request` makes a uniformly random 6-digit code, stores only an
    HMAC of it (bound to the channel and destination, keyed by `OTP_HASH_SECRET`) and sends it.
    `otp-verify` checks it in the database. A newer code replaces older ones; a code works once.
 2. **Accounts belong to the phone number or email, not to a provider.** After a right code the
@@ -50,6 +50,6 @@ Supabase decides to send. Owning the code closes both gaps.
 - Signing in mints a session by setting a random password for a moment and replacing it straight
   after. Accounts have no usable password, which is intended: codes are the only way in.
 - All sign-ins reach Supabase Auth from the function, so the project's sign-in rate limit must be
-  raised; TransitX's own per-person and per-address limits come first.
+  raised; Sojona's own per-person and per-address limits come first.
 - Supabase's Send SMS hook stays a no-op, so its `/otp` endpoint sends nothing.
 - Error messages from the server are in English; the app's own labels are in English and Swahili.

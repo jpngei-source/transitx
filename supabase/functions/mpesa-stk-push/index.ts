@@ -49,8 +49,8 @@ Deno.serve(async (req) => {
   }
 
   const admin = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-  const reference = String(input.reference ?? "TRANSITX").slice(0, 12);
-  const description = String(input.description ?? "TransitX test").slice(0, 60);
+  const reference = String(input.reference ?? "SOJONA").slice(0, 12);
+  const description = String(input.description ?? "Sojona test").slice(0, 60);
 
   const { data: intent, error: insertError } = await admin
     .from("payment_intents")

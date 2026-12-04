@@ -68,11 +68,11 @@ describe("sign-in code helpers", () => {
 describe("SMS and email providers", () => {
   test("Ping Africa: Bearer token, +254 recipient, sender id, message id and credits", async () => {
     const { http, calls } = fakeHttp([reply(201, { success: true, message: { id: 991, status: "queued" }, credits_charged: 1 })]);
-    const p = pingAfrica(envOf({ PING_AFRICA_API_TOKEN: "tok", PING_AFRICA_SENDER_ID: "TRANSITX" }), http);
+    const p = pingAfrica(envOf({ PING_AFRICA_API_TOKEN: "tok", PING_AFRICA_SENDER_ID: "SOJONA" }), http);
     assert.deepEqual(await p.send("254712345678", "hi"), { messageId: "991", status: "accepted", cost: "1" });
     assert.equal(calls[0].url, "https://bulk.ping.africa/api/sms/send");
     assert.equal((calls[0].init.headers as Record<string, string>).Authorization, "Bearer tok");
-    assert.deepEqual(JSON.parse(String(calls[0].init.body)), { recipient: "+254712345678", message: "hi", sender_id: "TRANSITX" });
+    assert.deepEqual(JSON.parse(String(calls[0].init.body)), { recipient: "+254712345678", message: "hi", sender_id: "SOJONA" });
   });
 
   test("Ping Africa: no credit or a server error can go to the fallback; a bad request cannot", async () => {
@@ -111,12 +111,12 @@ describe("SMS and email providers", () => {
   test("Resend and Brevo send the email with the configured sender", async () => {
     const r = fakeHttp([reply(200, { id: "re_1" })]);
     const content = emailContent("123456", 5);
-    assert.equal((await resend(envOf({ RESEND_API_KEY: "k", OTP_EMAIL_FROM: "TransitX <codes@transitx.example>" }), r.http)
+    assert.equal((await resend(envOf({ RESEND_API_KEY: "k", OTP_EMAIL_FROM: "Sojona <codes@transitx.example>" }), r.http)
       .send("jane@example.com", content)).messageId, "re_1");
-    assert.equal(JSON.parse(String(r.calls[0].init.body)).from, "TransitX <codes@transitx.example>");
+    assert.equal(JSON.parse(String(r.calls[0].init.body)).from, "Sojona <codes@transitx.example>");
     const b = fakeHttp([reply(201, { messageId: "<b1@brevo>" })]);
     await brevo(envOf({ BREVO_API_KEY: "k", OTP_EMAIL_FROM: "codes@transitx.example" }), b.http).send("jane@example.com", content);
-    assert.deepEqual(JSON.parse(String(b.calls[0].init.body)).sender, { name: "TransitX", email: "codes@transitx.example" });
+    assert.deepEqual(JSON.parse(String(b.calls[0].init.body)).sender, { name: "Sojona", email: "codes@transitx.example" });
     assert.equal((b.calls[0].init.headers as Record<string, string>)["api-key"], "k");
   });
 

@@ -33,7 +33,7 @@ export type Profile = {
 };
 
 /** Name the database gives an account before the user has typed one. */
-export const PLACEHOLDER_NAME = "TransitX user";
+export const PLACEHOLDER_NAME = "Sojona user";
 
 type AuthState = {
   ready: boolean;
@@ -59,7 +59,7 @@ function requireClient() {
   return supabase;
 }
 
-// Sign-in codes go through TransitX's own server functions, which hold the SMS and email
+// Sign-in codes go through Sojona's own server functions, which hold the SMS and email
 // provider keys. The app never sees a provider key and never talks to a provider directly.
 async function callCodeFunction<T>(name: "otp-request" | "otp-verify", body: Record<string, string>): Promise<T> {
   const { data, error } = await requireClient().functions.invoke(name, { body });

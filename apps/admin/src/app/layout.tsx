@@ -4,8 +4,8 @@ import { AdminGate } from "@/components/AdminGate";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "TransitX Admin",
-  description: "Verification review and platform administration for TransitX.",
+  title: "Sojona Admin",
+  description: "Verification review and platform administration for Sojona.",
   robots: { index: false, follow: false },
 };
 
