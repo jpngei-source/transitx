@@ -14,6 +14,8 @@ import { minutes } from "../../lib/ondemand";
 import { CLASS_ART, VehicleArt } from "../../components/VehicleArt";
 import { inboxChanged } from "../../lib/inbox";
 import { feeProblem, type FeeProblem } from "../../lib/wallet";
+import type { OpenQuoteRequest } from "../../lib/quotes";
+import { DriverQuotes } from "../../components/DriverQuotes";
 import { radius, space, type, useColors } from "../../theme/tokens";
 
 type Status = {
@@ -40,6 +42,7 @@ export default function DriveOnline() {
   const [status, setStatus] = useState<Status | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[] | null>(null);
   const [requests, setRequests] = useState<Request[]>([]);
+  const [quoteRequests, setQuoteRequests] = useState<OpenQuoteRequest[]>([]);
   const [vehicle, setVehicle] = useState<string | null>(null);
   const [area, setArea] = useState<Place | null>(null);
   const [gps, setGps] = useState(false);
@@ -64,9 +67,13 @@ export default function DriveOnline() {
     setVehicles(list);
     setVehicle((cur) => cur ?? st.vehicle_id ?? list[0]?.id ?? null);
     if (st.online && !st.current_ride) {
-      const r = await supabase.rpc("open_ride_requests");
+      const [r, q] = await Promise.all([supabase.rpc("open_ride_requests"), supabase.rpc("open_quote_requests")]);
       setRequests(r.error ? [] : (r.data as Request[]));
-    } else setRequests([]);
+      setQuoteRequests(q.error ? [] : (q.data as OpenQuoteRequest[]));
+    } else {
+      setRequests([]);
+      setQuoteRequests([]);
+    }
   }, [session]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
@@ -232,6 +239,7 @@ export default function DriveOnline() {
             </Pressable>
           ) : (
             <>
+              <DriverQuotes items={quoteRequests} onChanged={load} />
               <SectionTitle>{t.ondemand.requests}</SectionTitle>
               {requests.length === 0 ? (
                 <EmptyState icon="radio-outline" title={t.ondemand.onlineHint(0)} hint={t.ondemand.noRequests} />

@@ -145,6 +145,8 @@ export function DriveHome() {
       </Card>
       <Card style={{ marginTop: space.lg }}>
         <Row icon="car-outline" label={t.drive.vehicles} hint={t.drive.vehiclesHint(state.vehicles)} onPress={() => router.push("/drive/vehicles")} />
+        <Row icon="pricetag-outline" label={t.quotes.myPrices} hint={t.quotes.myPricesHint} onPress={() => router.push("/drive/rates")} />
+        <Row icon="wallet-outline" label={t.wallet.title} hint={t.wallet.driverHint} onPress={() => router.push("/wallet")} />
       </Card>
       {!state.share ? (
         <Card style={{ marginTop: space.lg }}>

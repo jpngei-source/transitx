@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { Button, Field, Loading, Notice, Screen, SectionTitle } from "../../components/ui";
+import { Button, Field, Loading, Notice, Screen, SectionTitle, Segmented } from "../../components/ui";
 import { PlacePicker } from "../../components/PlacePicker";
 import { useAuth } from "../../auth/AuthProvider";
 import { useI18n } from "../../i18n";
@@ -34,6 +34,7 @@ export default function RequestRide() {
   const [failure, setFailure] = useState<string | null>(null);
   const [requestKey] = useState(newRequestKey);
   const [pickerKey, setPickerKey] = useState(0);
+  const [how, setHow] = useState<"quick" | "quotes">("quick");
 
   // Start from the search the person already made, if they came from ride sharing.
   useEffect(() => {
@@ -78,7 +79,23 @@ export default function RequestRide() {
 
   const chosen = quotes?.find((q) => q.vehicle_class === choice) ?? null;
 
+  const askForQuotes = async () => {
+    if (!from || !to || !chosen) return;
+    setBusy(true);
+    setFailure(null);
+    const { data, error } = await supabase!.rpc("request_quotes", {
+      p_class: chosen.vehicle_class,
+      p_pickup_name: from.name, p_pickup_lat: from.lat, p_pickup_lng: from.lng, p_pickup_note: note.trim() || null,
+      p_dropoff_name: to.name, p_dropoff_lat: to.lat, p_dropoff_lng: to.lng,
+      p_idempotency_key: `${requestKey}-q`,
+    });
+    setBusy(false);
+    if (error) return setFailure(error.message || t.common.error);
+    router.replace({ pathname: "/quotes/[id]", params: { id: data as string } });
+  };
+
   const request = async () => {
+    if (how === "quotes") return askForQuotes();
     if (!from || !to || !chosen) return;
     setBusy(true);
     setFailure(null);
@@ -161,9 +178,18 @@ export default function RequestRide() {
         </>
       ) : null}
 
+      {chosen ? (
+        <View style={{ marginBottom: space.md, gap: space.sm }}>
+          <Segmented<"quick" | "quotes"> label={t.quotes.how} value={how} onChange={setHow}
+            options={[{ value: "quick", label: t.quotes.quick }, { value: "quotes", label: t.quotes.getQuotes }]} />
+          <Text style={[type.small, { color: c.textMuted }]}>{how === "quick" ? t.quotes.quickHint : t.quotes.getQuotesHint}</Text>
+        </View>
+      ) : null}
       {failure ? <Notice tone="danger">{failure}</Notice> : null}
       {chosen ? (
-        <Button label={t.ondemand.request(t.ondemand.classes[chosen.vehicle_class], formatMoney(chosen.fare_minor, chosen.currency))}
+        <Button label={how === "quick"
+            ? t.ondemand.request(t.ondemand.classes[chosen.vehicle_class], formatMoney(chosen.fare_minor, chosen.currency))
+            : t.quotes.ask(t.ondemand.classes[chosen.vehicle_class])}
           loading={busy} onPress={() => void request()} />
       ) : null}
     </Screen>

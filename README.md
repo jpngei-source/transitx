@@ -83,6 +83,8 @@ The Send SMS auth hook stays on the no-op (`public.dev_send_sms_noop`), so Supab
 
 Sojona charges a small fixed fee from each side when a passenger and a driver link up (KSh 10; boda boda and tuk-tuk KSh 5). Fares go straight to the driver. The wallet holds fee credit only and can't be withdrawn. Fees start switched off; the owner switches them on from the admin site's **Fees & wallets** page, which also shows fee income, sets fees and top-up limits, and opens and corrects individual wallets (owner only, audited). See [ADR 0008](docs/decisions/0008-wallet-and-connection-fees.md).
 
+Passengers can also **Get quotes**: nearby drivers send prices from their own rates (Drive & Earn > My prices), either side can counter (every offer is kept), and accepting locks the price, charges the fee and starts the ride. Chat before agreement hides phone numbers. Shared-ride passengers can offer a seat price within the cost-sharing range. See [ADR 0009](docs/decisions/0009-quotes-and-negotiation.md).
+
 ## Secrets
 
 All keys live in Supabase Edge Function secrets (see `.env.example` for the names). No secret is ever committed or shipped in an app. The `.env` files are git-ignored.

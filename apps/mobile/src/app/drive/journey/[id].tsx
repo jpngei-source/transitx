@@ -1,5 +1,5 @@
 import { useCallback, useState, type ReactNode } from "react";
-import { Alert, Linking, Platform, Text, View } from "react-native";
+import { Alert, Linking, Platform, Text, TextInput, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Button, Card, Loading, Notice, Screen, SectionTitle } from "../../../components/ui";
 import { useAuth } from "../../../auth/AuthProvider";
@@ -9,7 +9,8 @@ import { supabase } from "../../../lib/supabase";
 import { displayPlate, formatKenyaDateTime, formatMoney } from "../../../lib/rides";
 import { displayKenyanPhone } from "../../../lib/phone";
 import { feeProblem, useWallet, type FeeProblem } from "../../../lib/wallet";
-import { space, type, useColors } from "../../../theme/tokens";
+import { priceToMinor } from "../../../lib/quotes";
+import { radius, space, type, useColors } from "../../../theme/tokens";
 
 type JourneyStatus = keyof Strings["drive"]["statuses"];
 type BookingStatus = keyof Strings["drive"]["bookingStatuses"];
@@ -38,6 +39,8 @@ export default function DriverJourney() {
   const [feeIssue, setFeeIssue] = useState<{ booking: string; problem: Exclude<FeeProblem, null> } | null>(null);
   const { wallet } = useWallet(session?.user.id ?? null);
   const fee = wallet?.fees.ride_share ?? 0;
+  const [offers, setOffers] = useState<Record<string, { offer_by: "driver" | "passenger" | null; price_per_seat_minor: number }>>({});
+  const [counters, setCounters] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     if (!supabase || !session || !id) return;
@@ -50,6 +53,9 @@ export default function DriverJourney() {
     if (d.error || p.error || !details) return setFailed(true);
     setJourney(details);
     setPassengers(p.data as Passenger[]);
+    const o = await supabase.from("bookings").select("id, offer_by, price_per_seat_minor").eq("journey_id", id).eq("status", "requested");
+    setOffers(Object.fromEntries(((o.data ?? []) as { id: string; offer_by: "driver" | "passenger" | null; price_per_seat_minor: number }[])
+      .map((b) => [b.id, { offer_by: b.offer_by, price_per_seat_minor: Number(b.price_per_seat_minor) }])));
   }, [session, id]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
@@ -63,6 +69,18 @@ export default function DriverJourney() {
     const problem = feeProblem(error);
     if (problem) setFeeIssue({ booking: bookingId, problem });
     else if (error) setFailure(error.message || t.common.error);
+    await load();
+  };
+
+  const counterPrice = async (bookingId: string) => {
+    const minor = priceToMinor(counters[bookingId] ?? "");
+    if (minor == null) return setFailure(t.quotes.badPrice);
+    setBusy(bookingId);
+    setFailure(null);
+    const { error } = await supabase!.rpc("offer_seat_price", { p_booking: bookingId, p_price_minor: minor });
+    setBusy(null);
+    if (error) setFailure(error.message || t.common.error);
+    else setCounters((all) => ({ ...all, [bookingId]: "" }));
     await load();
   };
 
@@ -174,6 +192,25 @@ export default function DriverJourney() {
             <View style={{ marginBottom: space.sm }}>
               <Button variant="quiet" label={t.chat.message} onPress={() => router.push({ pathname: "/chat/[booking]", params: { booking: p.booking_id } })} />
             </View>
+            {offers[p.booking_id]?.offer_by ? (
+              <View style={{ marginBottom: space.sm, padding: space.sm, borderRadius: radius.md, backgroundColor: c.surface }}>
+                <Text style={[type.small, { color: c.textSoft }]}>
+                  {offers[p.booking_id].offer_by === "passenger"
+                    ? t.quotes.seatOfferFromPassenger(p.passenger_name, formatMoney(offers[p.booking_id].price_per_seat_minor, p.currency))
+                    : t.quotes.seatOfferWaiting(formatMoney(offers[p.booking_id].price_per_seat_minor, p.currency))}
+                </Text>
+              </View>
+            ) : null}
+            {offers[p.booking_id]?.offer_by !== "driver" ? (
+              <View style={{ flexDirection: "row", gap: space.sm, marginBottom: space.sm, alignItems: "center" }}>
+                <TextInput accessibilityLabel={t.quotes.counterPerSeat} keyboardType="number-pad" placeholder={t.quotes.counterPerSeat}
+                  placeholderTextColor={c.textMuted} value={counters[p.booking_id] ?? ""}
+                  onChangeText={(v) => setCounters((all) => ({ ...all, [p.booking_id]: v }))}
+                  style={[type.body, { flex: 1, color: c.text, borderWidth: 1, borderColor: c.border, borderRadius: radius.md, padding: space.md, backgroundColor: c.surface }]} />
+                <Button variant="secondary" label={t.quotes.sendOffer} disabled={busy !== null || !counters[p.booking_id]}
+                  onPress={() => void counterPrice(p.booking_id)} />
+              </View>
+            ) : null}
             {wallet?.fees_enabled && fee > 0 ? (
               <Text style={[type.small, { color: c.textMuted, marginBottom: space.sm }]}>{t.wallet.feeOnAccept(formatMoney(fee, p.currency))}</Text>
             ) : null}
@@ -192,7 +229,8 @@ export default function DriverJourney() {
             ) : null}
             <View style={{ flexDirection: "row", gap: space.sm }}>
               <View style={{ flex: 1 }}>
-                <Button label={t.drive.accept} loading={busy === p.booking_id} disabled={busy !== null} onPress={() => void answer(p.booking_id, true)} />
+                <Button label={t.drive.accept} loading={busy === p.booking_id} disabled={busy !== null || offers[p.booking_id]?.offer_by === "driver"}
+                  onPress={() => void answer(p.booking_id, true)} />
               </View>
               <View style={{ flex: 1 }}>
                 <Button variant="secondary" label={t.drive.decline} disabled={busy !== null} onPress={() => void answer(p.booking_id, false)} />

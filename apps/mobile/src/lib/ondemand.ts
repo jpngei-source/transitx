@@ -2,7 +2,7 @@
 
 import type { VehicleClass } from "../i18n/en";
 
-export type RideStatus = "searching" | "accepted" | "arrived" | "in_progress" | "completed" | "cancelled_by_passenger" | "no_driver";
+export type RideStatus = "searching" | "accepted" | "arrived" | "in_progress" | "completed" | "cancelled_by_passenger" | "no_driver" | "cancelled_by_driver";
 export const ACTIVE_RIDE: RideStatus[] = ["searching", "accepted", "arrived", "in_progress"];
 
 export type Quote = {
