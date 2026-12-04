@@ -55,7 +55,7 @@ All keys live in Supabase Edge Function secrets (see `.env.example` for the name
 
 ## Before live payments
 
-1. A registered business M-Pesa paybill or till number, with its Daraja production credentials and passkey.
+1. A registered business M-Pesa paybill or till, with its Daraja production credentials and passkey. The owner's Buy Goods till is ready (store number 1516350, till 1480838): set `MPESA_SHORTCODE` to the store number and `MPESA_TILL_NUMBER` to the till number, and payments go out as Buy Goods. Still to do: Daraja "Go Live" for the store number to obtain production keys.
 2. `mpesa-stk-push` changed to charge a booking's server-side amount rather than an amount sent by the app.
 3. A scheduled reconciliation job that re-checks every user's payments still pending after a few minutes (`mpesa-reconcile` currently covers only the signed-in user, on request).
 4. Owner approval to set `MPESA_ENV=production`.
