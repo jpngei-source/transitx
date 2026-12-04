@@ -1,0 +1,186 @@
+import { useCallback, useState } from "react";
+import { Alert, Linking, Platform, Text, View } from "react-native";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { Button, Card, ChipGroup, Field, Loading, Notice, Screen, SectionTitle, TrustBadgeChip } from "../../../components/ui";
+import { useAuth, type TrustBadge } from "../../../auth/AuthProvider";
+import { useI18n } from "../../../i18n";
+import type { Strings } from "../../../i18n/en";
+import { supabase } from "../../../lib/supabase";
+import { usePlaces } from "../../../lib/places";
+import { displayKenyanPhone } from "../../../lib/phone";
+import { displayPlate, formatKenyaDateTime, formatMoney, newRequestKey } from "../../../lib/rides";
+import { space, type, useColors } from "../../../theme/tokens";
+
+type BookingStatus = keyof Strings["travel"]["statuses"];
+type Details = {
+  journey_id: string; status: "scheduled" | "in_progress" | "completed" | "cancelled"; driver_name: string; driver_badge: TrustBadge;
+  driver_phone: string | null; vehicle: string; plate: string | null; origin_name: string; destination_name: string;
+  departs_at: string; arrives_at: string; seats_left: number; price_per_seat_minor: number; currency: string;
+  notes: string | null; confidence: string; my_booking_id: string | null; my_booking_status: BookingStatus | null;
+};
+type Booking = { id: string; seats: number; pickup_name: string; dropoff_name: string; pickup_eta: string; dropoff_eta: string; total_minor: number; currency: string };
+
+// One ride, seen by a passenger: details, the seat request, then its status.
+export default function Ride() {
+  const c = useColors();
+  const { t, language } = useI18n();
+  const { session } = useAuth();
+  const params = useLocalSearchParams<{ id: string; from?: string; to?: string; seats?: string; eta?: string }>();
+  const { places } = usePlaces();
+  const [ride, setRide] = useState<Details | null>(null);
+  const [booking, setBooking] = useState<Booking | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [seats, setSeats] = useState(Number(params.seats) || 1);
+  const [message, setMessage] = useState("");
+  // One key per request attempt on this screen: a retry after a dropped connection cannot book twice.
+  const [requestKey, setRequestKey] = useState(newRequestKey);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!supabase || !session || !params.id) return;
+    setFailed(false);
+    const d = await supabase.rpc("journey_details", { p_journey: params.id });
+    const details = (d.data as Details[] | null)?.[0];
+    if (d.error || !details) return setFailed(true);
+    setRide(details);
+    if (details.my_booking_id) {
+      const b = await supabase.from("bookings")
+        .select("id, seats, pickup_name, dropoff_name, pickup_eta, dropoff_eta, total_minor, currency")
+        .eq("id", details.my_booking_id).maybeSingle();
+      setBooking((b.data as Booking | null) ?? null);
+    } else setBooking(null);
+  }, [session, params.id]);
+
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  if (!session) return <Screen><Notice>{t.common.signInRequired}</Notice></Screen>;
+  if (failed) {
+    return (
+      <Screen>
+        <Notice tone="danger">{t.common.error}</Notice>
+        <Button label={t.common.retry} onPress={() => void load()} />
+      </Screen>
+    );
+  }
+  if (!ride || !places) return <Loading />;
+
+  const from = places.find((p) => p.id === params.from);
+  const to = places.find((p) => p.id === params.to);
+  const live = ride.my_booking_status === "requested" || ride.my_booking_status === "confirmed";
+  const chosen = Math.min(seats, Math.max(1, ride.seats_left));
+  const canRequest = !live && ride.status === "scheduled" && from && to && ride.seats_left > 0;
+
+  const request = async () => {
+    if (!from || !to) return;
+    setBusy(true);
+    setFailure(null);
+    const { error } = await supabase!.rpc("request_seats", {
+      p_journey: ride.journey_id, p_seats: chosen,
+      p_pickup_name: from.name, p_pickup_lat: from.lat, p_pickup_lng: from.lng,
+      p_dropoff_name: to.name, p_dropoff_lat: to.lat, p_dropoff_lng: to.lng,
+      p_idempotency_key: requestKey, p_message: message.trim() || null,
+    });
+    setBusy(false);
+    if (error) return setFailure(error.message || t.common.error);
+    setSent(true);
+    await load();
+  };
+
+  const cancel = () => {
+    const run = async () => {
+      if (!booking) return;
+      setBusy(true);
+      const { error } = await supabase!.rpc("cancel_booking", { p_booking: booking.id });
+      setBusy(false);
+      if (error) return setFailure(error.message || t.common.error);
+      setSent(false);
+      setRequestKey(newRequestKey());  // a later request on this ride is a new one
+      await load();
+    };
+    if (Platform.OS === "web") {
+      if (globalThis.confirm?.(`${t.travel.cancelConfirmTitle}\n${t.travel.cancelConfirmBody}`)) void run();
+      return;
+    }
+    Alert.alert(t.travel.cancelConfirmTitle, t.travel.cancelConfirmBody, [
+      { text: t.travel.keep, style: "cancel" },
+      { text: t.travel.cancelRequest, style: "destructive", onPress: () => void run() },
+    ]);
+  };
+
+  return (
+    <Screen>
+      {sent ? <Notice>{t.travel.requested}</Notice> : null}
+
+      <Card>
+        <Text style={[type.caption, { color: c.textMuted }]}>{t.travel.route}</Text>
+        <Text accessibilityRole="header" style={[type.heading, { color: c.text, marginTop: space.xs }]}>{`${ride.origin_name} → ${ride.destination_name}`}</Text>
+        <Text style={[type.body, { color: c.textSoft, marginTop: space.xs }]}>{formatKenyaDateTime(ride.departs_at, language)}</Text>
+        <Text style={[type.small, { color: c.textMuted, marginTop: space.xs }]}>
+          {`${t.travel.perSeat(formatMoney(ride.price_per_seat_minor, ride.currency))} · ${t.travel.seatsLeft(ride.seats_left)}`}
+        </Text>
+      </Card>
+
+      <Card style={{ marginTop: space.md }}>
+        <Text style={[type.caption, { color: c.textMuted }]}>{t.travel.driver}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, marginTop: space.xs, flexWrap: "wrap" }}>
+          <Text style={[type.subheading, { color: c.text }]}>{ride.driver_name}</Text>
+          <TrustBadgeChip badge={ride.driver_badge} />
+        </View>
+        <Text style={[type.small, { color: c.textSoft, marginTop: space.sm }]}>
+          {`${ride.vehicle}${ride.plate ? ` · ${t.travel.plate} ${displayPlate(ride.plate)}` : ""}`}
+        </Text>
+        {ride.notes ? (
+          <Text style={[type.small, { color: c.text, marginTop: space.sm }]}>{`${t.travel.notes}: ${ride.notes}`}</Text>
+        ) : null}
+        {ride.driver_phone ? (
+          <View style={{ marginTop: space.md }}>
+            <Button variant="secondary" label={`${t.travel.callDriver} ${displayKenyanPhone(`+${ride.driver_phone}`)}`}
+              onPress={() => void Linking.openURL(`tel:+${ride.driver_phone}`)} />
+          </View>
+        ) : null}
+      </Card>
+
+      {booking && ride.my_booking_status ? (
+        <>
+          <SectionTitle>{t.travel.statusLabel}</SectionTitle>
+          <Card>
+            <Text style={[type.subheading, { color: ride.my_booking_status === "confirmed" ? c.success : live ? c.warning : c.textMuted }]}>
+              {t.travel.statuses[ride.my_booking_status]}
+            </Text>
+            <Text style={[type.small, { color: c.textSoft, marginTop: space.sm }]}>
+              {`${t.travel.pickup}: ${booking.pickup_name}, ${formatKenyaDateTime(booking.pickup_eta, language)}`}
+            </Text>
+            <Text style={[type.small, { color: c.textSoft }]}>{`${t.travel.dropoff}: ${booking.dropoff_name}`}</Text>
+            <Text style={[type.small, { color: c.textSoft }]}>
+              {`${t.drive.seatsCount(booking.seats)} · ${formatMoney(booking.total_minor, booking.currency)}`}
+            </Text>
+          </Card>
+          {live ? (
+            <View style={{ marginTop: space.lg }}>
+              <Notice>{t.travel.payNote(formatMoney(booking.total_minor, booking.currency))}</Notice>
+              {failure ? <Notice tone="danger">{failure}</Notice> : null}
+              <Button variant="quiet" label={t.travel.cancelRequest} loading={busy} onPress={cancel} />
+            </View>
+          ) : null}
+        </>
+      ) : null}
+
+      {canRequest ? (
+        <>
+          <SectionTitle>{t.travel.yourTrip}</SectionTitle>
+          <Text style={[type.small, { color: c.textSoft }]}>{`${t.travel.pickup}: ${from.name}${params.eta ? `, ${formatKenyaDateTime(params.eta, language)}` : ""}`}</Text>
+          <Text style={[type.small, { color: c.textSoft, marginBottom: space.lg }]}>{`${t.travel.dropoff}: ${to.name}`}</Text>
+          <ChipGroup<number> label={t.travel.seatsToRequest} value={chosen} onChange={setSeats}
+            options={Array.from({ length: Math.min(4, ride.seats_left) }, (_, i) => ({ value: i + 1, label: String(i + 1) }))} />
+          <Field label={t.travel.message} placeholder={t.travel.messagePlaceholder} value={message} onChangeText={setMessage} multiline maxLength={300} />
+          <Notice>{t.travel.payNote(formatMoney(ride.price_per_seat_minor * chosen, ride.currency))}</Notice>
+          <Text style={[type.small, { color: c.textMuted, marginBottom: space.md }]}>{t.travel.requestNote}</Text>
+          {failure ? <Notice tone="danger">{failure}</Notice> : null}
+          <Button label={t.travel.request} loading={busy} onPress={() => void request()} />
+        </>
+      ) : null}
+    </Screen>
+  );
+}

@@ -30,6 +30,8 @@ The full implementation plan is in the project's TransitX Implementation Plan do
 
 **Drive & Earn** (`apps/mobile/src/app/drive`, `src/components/DriveHome.tsx`): drivers see their identity and driver checks until both are approved, then add a vehicle, offer a journey (from, to and towns passed through, picked from the `places` list in `supabase/migrations/20261204000600_places.sql`; day and time in Kenya time; seats; a contribution inside the suggested range), and answer seat requests. Reviewers see the person's vehicles beside their documents in the admin site.
 
+**Travel: finding and requesting a ride** (`apps/mobile/src/app/travel`, Trips tab): passengers search by from, to, day, part of the day and seats; results come from `search_journeys`, best match first, and can be sorted by price or time; the ride page shows the driver, car and notes, and sends a seat request that is safe to retry. Trips lists the person's requests and bookings with their status, and the journeys they drive. The plate and the driver's number appear once the driver confirms.
+
 **Making yourself the platform owner** is a one-time step run in the Supabase dashboard's SQL Editor: `supabase/scripts/set-platform-owner.sql`. The app and admin site can never set or change the owner.
 
 
