@@ -39,8 +39,9 @@ pull requests.
    and the score breakdown of the top 20 results. Only the owner and administrators can read it.
 8. **Passengers meet the car on its route.** Results show the meeting point on the route and how far
    it is from the passenger. A road-distance detour check needs a routing provider and is added when
-   one is connected; until then all distances are straight-line estimates. A journey published
-   without a map route is a straight line between its ends and is labelled "estimated", ranking lower.
+   one is connected; until then all distances are straight-line estimates. Routes sent by the app
+   (a straight line, or lines through stops the driver picks) are labelled "estimated" and rank
+   lower than "scheduled" ones; only the server will mark a route as coming from a routing service.
 9. **Contribution, not fare.** Drivers set a per-seat contribution within a range suggested from the
    distance (`pricing_rules`: KES 3 to 10 per km, at least KES 50, rounded to KES 10). These are
    starting values to tune. Money is stored in cents with its currency. Each booking keeps a snapshot

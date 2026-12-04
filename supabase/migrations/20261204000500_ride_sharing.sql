@@ -355,8 +355,10 @@ end $$;
 -- Publishing and cancelling journeys (drivers)
 -- ---------------------------------------------------------------------------
 
--- p_route is optional: an array of [longitude, latitude] pairs from a map routing service. Without
--- it the route is a straight line between the two ends and is labelled as an estimate.
+-- p_route is optional: an array of [longitude, latitude] pairs, for example through stops the driver
+-- picked along the way. Without it the route is a straight line between the two ends. Either way the
+-- route came from the app, so it is labelled an estimate; 'routed' is reserved for lines that the
+-- server itself gets from a map routing service, once one is connected.
 create or replace function public.publish_journey(
   p_vehicle uuid,
   p_origin_name text, p_origin_lat double precision, p_origin_lng double precision,
@@ -409,11 +411,10 @@ begin
        or st_distance(st_endpoint(v_route::geometry)::geography, v_dest) > 2000 then
       raise exception 'The route does not start and end at the places chosen';
     end if;
-    v_source := 'routed';
   else
     v_route := st_makeline(v_origin::geometry, v_dest::geometry)::geography;
-    v_source := 'straight_line';
   end if;
+  v_source := 'straight_line';
 
   v_distance := round(st_length(v_route))::int;
   if v_distance < 1000 then raise exception 'The journey must be at least 1 km long'; end if;

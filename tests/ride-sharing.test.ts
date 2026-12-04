@@ -120,7 +120,7 @@ describe("ride sharing", () => {
     const j = await one<{ distance_m: number; route_source: string; currency: string; seats_total: number }>(
       db, `select distance_m, route_source, currency, seats_total from public.journeys where id = $1`, [journey]);
     assert.ok(j.distance_m > 35000 && j.distance_m < 45000, `distance ${j.distance_m}`);
-    assert.equal(j.route_source, "routed");
+    assert.equal(j.route_source, "straight_line", "a route sent by the app is an estimate until a routing service is connected");
     assert.equal(j.currency, "KES");
     const roles = await rows<{ role: string }>(db, `select role from public.user_roles where user_id = $1 order by role`, [driver]);
     assert.ok(roles.some((r) => r.role === "private_driver"));
@@ -142,7 +142,7 @@ describe("ride sharing", () => {
     assert.equal(m.seats_left, 3);
     assert.equal(m.driver_name, "Otieno");
     assert.equal(m.vehicle, "Silver Toyota Axio");
-    assert.equal(m.confidence, "scheduled");
+    assert.equal(m.confidence, "estimated");
     assert.ok(m.pickup_distance_m < 1000, `pickup ${m.pickup_distance_m} m from the route`);
     assert.ok(Number(m.score) > 0 && Number(m.score) <= 1);
     assert.deepEqual(Object.keys(m.score_breakdown).sort(),
@@ -279,7 +279,7 @@ describe("ride sharing", () => {
                      where user_id = $1 and capability = 'share_private_journeys'`, [driver]);
   });
 
-  test("without a map route the journey is a straight-line estimate and ranks as such", async () => {
+  test("without any route the journey is a straight line between its ends and can still be found", async () => {
     const later = new Date(tomorrow.getTime() + 6 * HOUR);
     const est = await publish(db, driver, vehicle, { departs: later, route: null });
     const found = await search(db, brian, ROYSAMBU, JUJA, { earliest: later, latest: new Date(later.getTime() + 3 * HOUR) });
