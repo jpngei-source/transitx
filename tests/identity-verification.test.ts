@@ -21,6 +21,13 @@ describe("sign-up", () => {
     assert.equal((await one<{ b: string }>(db, `select public.trust_badge($1) b`, [id])).b, "contact_verified");
   });
 
+  test("an account created without a name gets the app's placeholder name", async () => {
+    const res = await db.query<{ id: string }>(`insert into auth.users (email) values ('noname@example.com') returning id`);
+    const p = await one<{ display_name: string }>(db, `select display_name from public.profiles where id = $1`, [res.rows[0].id]);
+    // Must match PLACEHOLDER_NAME in apps/mobile/src/auth/AuthProvider.tsx, which asks for a real name.
+    assert.equal(p.display_name, "Sojona user");
+  });
+
   test("an unconfirmed account is Basic until the code is confirmed", async () => {
     const id = await createAuthUser(db, { email: "a@example.com", confirmed: false });
     assert.equal((await one<{ b: string }>(db, `select public.trust_badge($1) b`, [id])).b, "basic");

@@ -10,7 +10,7 @@ at more risk.
 
 ## Decisions
 
-1. **Emergency calls go straight from the phone.** The SOS screen dials 999 or 112 itself. TransitX
+1. **Emergency calls go straight from the phone.** The SOS screen dials 999 or 112 itself. Sojona
    is told in the background; nothing waits for our server.
 2. **Emergency contacts are texted from the person's own phone**, through its messaging app, with the
    trip details. This works without an SMS provider and the person sees exactly what is sent.

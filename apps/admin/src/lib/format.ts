@@ -27,7 +27,7 @@ const dateTime = new Intl.DateTimeFormat("en-KE", {
 });
 const dateOnly = new Intl.DateTimeFormat("en-KE", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
 
-/** Times are shown in East Africa Time, where TransitX operates first. */
+/** Times are shown in East Africa Time, where Sojona operates first. */
 export const formatDateTime = (iso: string | null | undefined) => (iso ? dateTime.format(new Date(iso)) : "—");
 export const formatDate = (iso: string | null | undefined) => (iso ? dateOnly.format(new Date(iso.slice(0, 10))) : "—");
 

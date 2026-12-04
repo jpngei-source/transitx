@@ -56,7 +56,7 @@ export default function Administrators() {
       ? await q.ilike("email", term.replace(/[\\%_]/g, (c) => `\\${c}`)).limit(1)
       : await q.eq("phone", phone!).limit(1);
     if (err) return setError(err.message);
-    if (!data?.length) return setError("No TransitX account uses that. The person must sign up first.");
+    if (!data?.length) return setError("No Sojona account uses that. The person must sign up first.");
     setFound(data[0] as Found);
   };
 

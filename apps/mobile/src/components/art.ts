@@ -1,4 +1,4 @@
-// Flat illustrations for each way of travelling, drawn for TransitX (120 x 80, facing right).
+// Flat illustrations for each way of travelling, drawn for Sojona (120 x 80, facing right).
 // Kept as SVG text so the same art renders on phones and on the web.
 
 export type ArtKind = "boda" | "tuktuk" | "taxi" | "share" | "bus" | "cargo";

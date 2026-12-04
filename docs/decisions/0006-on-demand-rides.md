@@ -49,4 +49,4 @@ at home, and set off only once they have a job.
 - A routing provider for road distance and time, and a live map of the driver's approach.
 - Cancellation fees and in-app payment through the M-Pesa till once it goes live.
 - A scheduled job to expire searches (today they expire lazily whenever rides are read).
-- Fares for other countries and cities as TransitX expands.
+- Fares for other countries and cities as Sojona expands.

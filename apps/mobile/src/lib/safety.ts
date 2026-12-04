@@ -6,7 +6,7 @@ import type { TripText } from "../i18n/en";
 export const EMERGENCY_NUMBERS = ["999", "112"] as const;
 
 /**
- * The public page for a shared trip, once the TransitX website is hosted (EXPO_PUBLIC_WEB_URL).
+ * The public page for a shared trip, once the Sojona website is hosted (EXPO_PUBLIC_WEB_URL).
  * Until then there is no link, and the text carries the trip details on its own.
  */
 export function sharedTripLink(token: string, base = process.env.EXPO_PUBLIC_WEB_URL ?? ""): string | null {
