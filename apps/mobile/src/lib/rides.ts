@@ -1,7 +1,7 @@
 // Pure helpers for ride sharing screens. Kept free of React and Supabase so they can be tested.
 
 export type LatLng = { lat: number; lng: number };
-export type Place = { id: string; name: string; region: string; kind: "town" | "area" | "landmark"; lat: number; lng: number };
+export type Place = { id: string; name: string; region: string; kind: "town" | "area" | "landmark" | "village"; lat: number; lng: number };
 
 /** Kenya keeps East Africa Time (UTC+3) all year, with no daylight saving. */
 export const EAT_OFFSET = "+03:00";
@@ -128,6 +128,14 @@ export function filterPlaces<T extends { name: string; region: string }>(places:
     else if (n.includes(q) || norm(p.region).startsWith(q)) contains.push(p);
   }
   return [...starts, ...contains].slice(0, limit);
+}
+
+/** Hand-picked matches first, then server matches not already shown, up to limit. */
+export function mergePlaces<T extends { id: string; name: string; region: string }>(local: T[], remote: T[], limit: number): T[] {
+  const seen = new Set(local.map((p) => `${p.name.toLowerCase()}|${p.region.toLowerCase()}`));
+  const ids = new Set(local.map((p) => p.id));
+  const extra = remote.filter((p) => !ids.has(p.id) && !seen.has(`${p.name.toLowerCase()}|${p.region.toLowerCase()}`));
+  return [...local, ...extra].slice(0, limit);
 }
 
 /** A key that makes a request safe to retry: the same key never books twice. */

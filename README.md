@@ -91,6 +91,12 @@ To keep link-ups on Sojona, the server watches for three patterns over 30 days: 
 
 **Matatu and bus** (`supabase/migrations/20261204001600_matatu_and_bus.sql`, `apps/mobile/src/app/transit`, `drive/transit`): licensed operators (with the "operate public transport" checks) list routes as stages with minutes and fares from the first stage, then post departures with the seats they want to sell on Sojona. Fares are fixed, with no negotiation. Passengers search by where they board, where they get off and the day, and book up to 4 seats. Booking charges the KSh 10 fee to each side and shows a boarding reference, the plate and the crew's number; the fare is paid to the crew as usual. Seats are counted per section of the route, so seats freed along the way are sold again. See [ADR 0012](docs/decisions/0012-matatu-and-bus.md).
 
+## Places
+
+Pickers search every town, centre and village in Kenya, nearest to the person first (`search_places`). The hand-picked main towns and Nairobi areas in `20261204000600_places.sql` load on the phone for instant suggestions; the rest come from the server as people type.
+
+The full list comes from [GeoNames](https://www.geonames.org) and is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). To refresh it, download `KE.zip` (unzip to `KE.txt`) and `admin1CodesASCII.txt` from https://download.geonames.org/export/dump/ into one folder, then run `node supabase/scripts/places-from-geonames.mjs <folder>`. It rewrites `20261204001800_places_kenya_gazetteer.sql`; for a later refresh, rename the output to a new migration so already-loaded places are skipped by GeoNames id.
+
 ## Secrets
 
 All keys live in Supabase Edge Function secrets (see `.env.example` for the names). No secret is ever committed or shipped in an app. The `.env` files are git-ignored.
