@@ -41,11 +41,11 @@ The full implementation plan is in the project's Sojona Implementation Plan docu
 **Making yourself the platform owner** is a one-time step run in the Supabase dashboard's SQL Editor: `supabase/scripts/set-platform-owner.sql`. The app and admin site can never set or change the owner.
 
 
-**M-Pesa Daraja STK Push, sandbox only.**
+**M-Pesa Daraja STK Push, for wallet top-ups.** Sandbox until the owner sets `MPESA_ENV=production`.
 
 - `supabase/functions/_shared/payments/types.ts`: the `PaymentProvider` interface every gateway implements.
 - `supabase/functions/_shared/payments/mpesa-daraja.ts`: the Daraja adapter (OAuth token, STK Push, status query, callback parsing, phone normalisation).
-- `supabase/functions/mpesa-stk-push`: starts a payment for the signed-in user. It refuses to run outside sandbox.
+- `supabase/functions/mpesa-stk-push`: tops up the signed-in user's wallet (KSh 10 to 1,000, limits in `fee_settings`). The wallet is credited only after Safaricom confirms the payment, exactly once.
 - `supabase/functions/mpesa-callback`: receives Safaricom's result, confirms it with Safaricom, and updates only pending payments.
 - `supabase/functions/mpesa-reconcile`: re-checks the signed-in user's payments still pending (for example when the confirmation query was rate limited) and settles them. Daraja requests that get HTTP 429 are retried after 2, 4 and 8 seconds.
 - `supabase/migrations/20261202000100_payment_intents.sql`: the payments table with row-level security.
@@ -79,13 +79,18 @@ Setup (the owner creates the accounts and enters every key):
 
 The Send SMS auth hook stays on the no-op (`public.dev_send_sms_noop`), so Supabase's own `/otp` endpoint never sends an SMS that Sojona did not decide to send. For testing before any company is set up: set `OTP_ALLOW_LOG_PROVIDER=true`, choose "Development only" on the admin page, and read the code in the function's log. Turn both off before launch.
 
+## Wallet and connection fees
+
+Sojona charges a small fixed fee from each side when a passenger and a driver link up (KSh 10; boda boda and tuk-tuk KSh 5). Fares go straight to the driver. The wallet holds fee credit only and can't be withdrawn. Fees start switched off; the owner switches them on from the admin site's **Fees & wallets** page, which also shows fee income, sets fees and top-up limits, and opens and corrects individual wallets (owner only, audited). See [ADR 0008](docs/decisions/0008-wallet-and-connection-fees.md).
+
 ## Secrets
 
 All keys live in Supabase Edge Function secrets (see `.env.example` for the names). No secret is ever committed or shipped in an app. The `.env` files are git-ignored.
 
 ## Before live payments
 
-1. A registered business M-Pesa paybill or till, with its Daraja production credentials and passkey. The owner's Buy Goods till is ready (store number 1516350, till 1480838): set `MPESA_SHORTCODE` to the store number and `MPESA_TILL_NUMBER` to the till number, and payments go out as Buy Goods. Still to do: Daraja "Go Live" for the store number to obtain production keys.
-2. `mpesa-stk-push` changed to charge a booking's server-side amount rather than an amount sent by the app.
-3. A scheduled reconciliation job that re-checks every user's payments still pending after a few minutes (`mpesa-reconcile` currently covers only the signed-in user, on request).
-4. Owner approval to set `MPESA_ENV=production`.
+1. Daraja "Go Live" for store number 1516350 (till 1480838), done by the owner on the Daraja portal.
+2. The owner saves the live keys with hidden input as `MPESA_PROD_CONSUMER_KEY`, `MPESA_PROD_CONSUMER_SECRET` and `MPESA_PROD_PASSKEY`, and sets `MPESA_PROD_SHORTCODE=1516350` and `MPESA_PROD_TILL_NUMBER=1480838`. Sandbox keys stay under their own names.
+3. A new callback token in `MPESA_CALLBACK_TOKEN_NEXT` (done). New payments use it; the old `MPESA_CALLBACK_TOKEN` is still accepted for payments in flight and can be removed a day after going live.
+4. Owner approval to set `MPESA_ENV=production`, then a KSh 10 test top-up.
+5. Later: a scheduled reconciliation job that re-checks every user's payments still pending after a few minutes (`mpesa-reconcile` currently covers only the signed-in user, on request; the wallet screen calls it automatically).

@@ -5,12 +5,15 @@ import { useAuth, type AppMode } from "../../auth/AuthProvider";
 import { languageNames, useI18n, type Language } from "../../i18n";
 import { isBackendConfigured } from "../../lib/supabase";
 import { displayKenyanPhone } from "../../lib/phone";
+import { formatMoney } from "../../lib/rides";
+import { useWallet } from "../../lib/wallet";
 import { space, type, useColors } from "../../theme/tokens";
 
 export default function Account() {
   const c = useColors();
   const { t, language, setLanguage } = useI18n();
   const { session, profile, badge, mode, setMode, updateProfile, signOut } = useAuth();
+  const { wallet } = useWallet(session?.user.id ?? null);
 
   const chooseLanguage = (l: Language) => {
     setLanguage(l);
@@ -39,6 +42,14 @@ export default function Account() {
         </Card>
       )}
 
+      {session ? (
+        <Row
+          icon="wallet-outline"
+          label={t.account.wallet}
+          hint={wallet ? t.account.walletHint(formatMoney(wallet.balance_minor, wallet.currency)) : undefined}
+          onPress={() => router.push("/wallet")}
+        />
+      ) : null}
       {session ? (
         <Row
           icon="shield-checkmark-outline"

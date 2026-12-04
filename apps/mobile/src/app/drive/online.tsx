@@ -13,6 +13,7 @@ import { displayPlate, formatDistance, formatKenyaDateTime, formatMoney, type Pl
 import { minutes } from "../../lib/ondemand";
 import { CLASS_ART, VehicleArt } from "../../components/VehicleArt";
 import { inboxChanged } from "../../lib/inbox";
+import { feeProblem, type FeeProblem } from "../../lib/wallet";
 import { radius, space, type, useColors } from "../../theme/tokens";
 
 type Status = {
@@ -25,6 +26,7 @@ type Request = {
   ride_id: string; vehicle_class: VehicleClass; pickup_name: string; pickup_note: string | null; dropoff_name: string;
   distance_m: number; duration_s: number; fare_minor: number; currency: string; night: boolean; pickup_distance_m: number;
   passenger_name: string; passenger_rating: string | null; passenger_ratings: number;
+  fee_minor: number; passenger_fee_ready: boolean;
 };
 
 const classOf = (category: string): VehicleClass => (category === "motorbike" || category === "tuktuk" ? category : "car");
@@ -45,6 +47,7 @@ export default function DriveOnline() {
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [locationOff, setLocationOff] = useState(false);
+  const [feeIssue, setFeeIssue] = useState<{ ride: string; problem: Exclude<FeeProblem, null> } | null>(null);
   const stopWatch = useRef<(() => void) | null>(null);
 
   const load = useCallback(async () => {
@@ -141,12 +144,15 @@ export default function DriveOnline() {
     await act("location", () => supabase!.rpc("update_driver_location", { p_lat: p.lat, p_lng: p.lng, p_location_name: p.name }));
   };
 
-  const accept = async (ride: string) => {
+  const accept = async (ride: string, payBoth = false) => {
     setBusy(ride);
     setFailure(null);
-    const { error } = await supabase!.rpc("accept_ride", { p_ride: ride });
+    setFeeIssue(null);
+    const { error } = await supabase!.rpc("accept_ride", { p_ride: ride, p_pay_both: payBoth });
     setBusy(null);
     if (error) {
+      const problem = feeProblem(error);
+      if (problem) return setFeeIssue({ ride, problem });
       setFailure(/taken|ended|not available/i.test(error.message) ? t.ondemand.taken : error.message || t.common.error);
       return load();
     }
@@ -242,8 +248,31 @@ export default function DriveOnline() {
                     <Text style={[type.small, { color: c.textMuted, marginTop: space.xs }]}>
                       {`${t.ondemand.trip(formatDistance(r.distance_m), minutes(r.duration_s))} · ${r.passenger_name}${r.passenger_rating ? ` ${t.ondemand.passengerRating(r.passenger_rating)}` : ""}`}
                     </Text>
-                    <View style={{ marginTop: space.md }}>
-                      <Button label={t.ondemand.accept} loading={busy === r.ride_id} disabled={!!busy} onPress={() => void accept(r.ride_id)} />
+                    {Number(r.fee_minor) > 0 ? (
+                      <Text style={[type.small, { color: r.passenger_fee_ready ? c.textMuted : c.warning, marginTop: space.xs }]}>
+                        {r.passenger_fee_ready
+                          ? t.wallet.feeOnAccept(formatMoney(Number(r.fee_minor), r.currency))
+                          : `${t.wallet.feeOnAccept(formatMoney(Number(r.fee_minor), r.currency))} · ${t.wallet.passengerShort}`}
+                      </Text>
+                    ) : null}
+                    {feeIssue?.ride === r.ride_id ? (
+                      <View style={{ marginTop: space.md }}>
+                        <Notice tone="warning">
+                          {feeIssue.problem === "own_short"
+                            ? t.wallet.ownShort(formatMoney(Number(r.fee_minor), r.currency))
+                            : t.wallet.otherShort(formatMoney(Number(r.fee_minor), r.currency))}
+                        </Notice>
+                      </View>
+                    ) : null}
+                    <View style={{ marginTop: space.md, gap: space.sm }}>
+                      {feeIssue?.ride === r.ride_id && feeIssue.problem === "own_short" ? (
+                        <Button label={t.wallet.openWallet} onPress={() => router.push("/wallet")} />
+                      ) : feeIssue?.ride === r.ride_id && feeIssue.problem === "other_short" ? (
+                        <Button label={t.wallet.payBoth(formatMoney(2 * Number(r.fee_minor), r.currency))} loading={busy === r.ride_id}
+                          disabled={!!busy} onPress={() => void accept(r.ride_id, true)} />
+                      ) : (
+                        <Button label={t.ondemand.accept} loading={busy === r.ride_id} disabled={!!busy} onPress={() => void accept(r.ride_id)} />
+                      )}
                     </View>
                   </Card>
                 ))

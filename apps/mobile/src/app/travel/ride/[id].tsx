@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Alert, Linking, Platform, Text, View } from "react-native";
+import { Alert, Linking, Platform, Switch, Text, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Button, Card, ChipGroup, Field, Loading, Notice, Screen, SectionTitle, TrustBadgeChip } from "../../../components/ui";
 import { useAuth, type TrustBadge } from "../../../auth/AuthProvider";
@@ -9,6 +9,7 @@ import { supabase } from "../../../lib/supabase";
 import { usePlaces } from "../../../lib/places";
 import { displayKenyanPhone } from "../../../lib/phone";
 import { displayPlate, formatKenyaDateTime, formatMoney, newRequestKey } from "../../../lib/rides";
+import { useWallet } from "../../../lib/wallet";
 import { space, type, useColors } from "../../../theme/tokens";
 
 type BookingStatus = keyof Strings["travel"]["statuses"];
@@ -19,7 +20,10 @@ type Details = {
   notes: string | null; confidence: string; my_booking_id: string | null; my_booking_status: BookingStatus | null;
 };
 type Rating = { average: string | null; ratings: number };
-type Booking = { id: string; seats: number; pickup_name: string; dropoff_name: string; pickup_eta: string; dropoff_eta: string; total_minor: number; currency: string };
+type Booking = {
+  id: string; seats: number; pickup_name: string; dropoff_name: string; pickup_eta: string; dropoff_eta: string; total_minor: number;
+  currency: string; passenger_pays_both: boolean;
+};
 
 // One ride, seen by a passenger: details, the seat request, then its status.
 export default function Ride() {
@@ -39,6 +43,8 @@ export default function Ride() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const { wallet } = useWallet(session?.user.id ?? null);
+  const fee = wallet?.fees_enabled ? wallet.fees.ride_share ?? 0 : 0;
 
   const load = useCallback(async () => {
     if (!supabase || !session || !params.id) return;
@@ -51,7 +57,7 @@ export default function Ride() {
       .then(({ data }) => setRating((data as Rating[] | null)?.[0] ?? null));
     if (details.my_booking_id) {
       const b = await supabase.from("bookings")
-        .select("id, seats, pickup_name, dropoff_name, pickup_eta, dropoff_eta, total_minor, currency")
+        .select("id, seats, pickup_name, dropoff_name, pickup_eta, dropoff_eta, total_minor, currency, passenger_pays_both")
         .eq("id", details.my_booking_id).maybeSingle();
       setBooking((b.data as Booking | null) ?? null);
     } else setBooking(null);
@@ -90,6 +96,16 @@ export default function Ride() {
     if (error) return setFailure(error.message || t.common.error);
     setSent(true);
     await load();
+  };
+
+  const setPayBoth = async (on: boolean) => {
+    if (!booking) return;
+    setBooking({ ...booking, passenger_pays_both: on });
+    const { error } = await supabase!.rpc("set_booking_pay_both", { p_booking: booking.id, p_on: on });
+    if (error) {
+      setFailure(error.message || t.common.error);
+      await load();
+    }
   };
 
   const cancel = () => {
@@ -173,6 +189,16 @@ export default function Ride() {
                 <Button variant="secondary" label={t.safety.open} onPress={() => router.push({ pathname: "/safety/[journey]", params: { journey: ride.journey_id } })} />
               </View>
               <Notice>{t.travel.payNote(formatMoney(booking.total_minor, booking.currency))}</Notice>
+              {fee > 0 && ride.my_booking_status === "requested" ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, marginBottom: space.md }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[type.body, { color: c.text }]}>{t.wallet.bookingPayBoth}</Text>
+                    <Text style={[type.small, { color: c.textMuted }]}>{t.wallet.bookingPayBothHint(formatMoney(2 * fee, booking.currency))}</Text>
+                  </View>
+                  <Switch accessibilityLabel={t.wallet.bookingPayBoth} value={booking.passenger_pays_both}
+                    onValueChange={(on) => void setPayBoth(on)} />
+                </View>
+              ) : null}
               {failure ? <Notice tone="danger">{failure}</Notice> : null}
               {ride.status === "scheduled" ? (
                 <Button variant="quiet" label={t.travel.cancelRequest} loading={busy} onPress={cancel} />
@@ -192,6 +218,15 @@ export default function Ride() {
           <Field label={t.travel.message} placeholder={t.travel.messagePlaceholder} value={message} onChangeText={setMessage} multiline maxLength={300} />
           <Notice>{t.travel.payNote(formatMoney(ride.price_per_seat_minor * chosen, ride.currency))}</Notice>
           <Text style={[type.small, { color: c.textMuted, marginBottom: space.md }]}>{t.travel.requestNote}</Text>
+          {fee > 0 ? (
+            <Text style={[type.small, { color: c.textMuted, marginBottom: space.md }]}>{t.wallet.feeOnAccept(formatMoney(fee, ride.currency))}</Text>
+          ) : null}
+          {fee > 0 && wallet && wallet.balance_minor < fee ? (
+            <View style={{ marginBottom: space.md }}>
+              <Notice tone="warning">{t.wallet.lowBalance(formatMoney(fee, ride.currency))}</Notice>
+              <Button variant="secondary" label={t.wallet.openWallet} onPress={() => router.push("/wallet")} />
+            </View>
+          ) : null}
           {failure ? <Notice tone="danger">{failure}</Notice> : null}
           <Button label={t.travel.request} loading={busy} onPress={() => void request()} />
         </>

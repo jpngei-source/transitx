@@ -8,6 +8,7 @@ import type { Strings } from "../../../i18n/en";
 import { supabase } from "../../../lib/supabase";
 import { displayPlate, formatKenyaDateTime, formatMoney } from "../../../lib/rides";
 import { displayKenyanPhone } from "../../../lib/phone";
+import { feeProblem, useWallet, type FeeProblem } from "../../../lib/wallet";
 import { space, type, useColors } from "../../../theme/tokens";
 
 type JourneyStatus = keyof Strings["drive"]["statuses"];
@@ -34,6 +35,9 @@ export default function DriverJourney() {
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const [feeIssue, setFeeIssue] = useState<{ booking: string; problem: Exclude<FeeProblem, null> } | null>(null);
+  const { wallet } = useWallet(session?.user.id ?? null);
+  const fee = wallet?.fees.ride_share ?? 0;
 
   const load = useCallback(async () => {
     if (!supabase || !session || !id) return;
@@ -50,12 +54,15 @@ export default function DriverJourney() {
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
-  const answer = async (bookingId: string, accept: boolean) => {
+  const answer = async (bookingId: string, accept: boolean, payBoth = false) => {
     setBusy(bookingId);
     setFailure(null);
-    const { error } = await supabase!.rpc("respond_to_booking", { p_booking: bookingId, p_accept: accept });
+    setFeeIssue(null);
+    const { error } = await supabase!.rpc("respond_to_booking", { p_booking: bookingId, p_accept: accept, p_pay_both: payBoth });
     setBusy(null);
-    if (error) setFailure(error.message || t.common.error);
+    const problem = feeProblem(error);
+    if (problem) setFeeIssue({ booking: bookingId, problem });
+    else if (error) setFailure(error.message || t.common.error);
     await load();
   };
 
@@ -167,6 +174,22 @@ export default function DriverJourney() {
             <View style={{ marginBottom: space.sm }}>
               <Button variant="quiet" label={t.chat.message} onPress={() => router.push({ pathname: "/chat/[booking]", params: { booking: p.booking_id } })} />
             </View>
+            {wallet?.fees_enabled && fee > 0 ? (
+              <Text style={[type.small, { color: c.textMuted, marginBottom: space.sm }]}>{t.wallet.feeOnAccept(formatMoney(fee, p.currency))}</Text>
+            ) : null}
+            {feeIssue?.booking === p.booking_id ? (
+              <View style={{ marginBottom: space.sm, gap: space.sm }}>
+                <Notice tone="warning">
+                  {feeIssue.problem === "own_short" ? t.wallet.ownShort(formatMoney(fee, p.currency)) : t.wallet.otherShort(formatMoney(fee, p.currency))}
+                </Notice>
+                {feeIssue.problem === "own_short" ? (
+                  <Button variant="secondary" label={t.wallet.openWallet} onPress={() => router.push("/wallet")} />
+                ) : (
+                  <Button label={t.wallet.payBoth(formatMoney(2 * fee, p.currency))} loading={busy === p.booking_id}
+                    disabled={busy !== null} onPress={() => void answer(p.booking_id, true, true)} />
+                )}
+              </View>
+            ) : null}
             <View style={{ flexDirection: "row", gap: space.sm }}>
               <View style={{ flex: 1 }}>
                 <Button label={t.drive.accept} loading={busy === p.booking_id} disabled={busy !== null} onPress={() => void answer(p.booking_id, true)} />

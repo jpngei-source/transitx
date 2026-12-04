@@ -35,6 +35,7 @@ function RootStack() {
       <Stack.Screen name="ride/request" options={{ title: t.ondemand.title }} />
       <Stack.Screen name="ride/[id]" options={{ title: t.ondemand.title }} />
       <Stack.Screen name="drive/online" options={{ title: t.ondemand.drive }} />
+      <Stack.Screen name="wallet" options={{ title: t.wallet.title }} />
     </Stack>
   );
 }
