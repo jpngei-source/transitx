@@ -29,6 +29,7 @@ The full implementation plan is in the project's TransitX Implementation Plan do
 - `supabase/functions/_shared/payments/mpesa-daraja.ts`: the Daraja adapter (OAuth token, STK Push, status query, callback parsing, phone normalisation).
 - `supabase/functions/mpesa-stk-push`: starts a payment for the signed-in user. It refuses to run outside sandbox.
 - `supabase/functions/mpesa-callback`: receives Safaricom's result, confirms it with Safaricom, and updates only pending payments.
+- `supabase/functions/mpesa-reconcile`: re-checks the signed-in user's payments still pending (for example when the confirmation query was rate limited) and settles them. Daraja requests that get HTTP 429 are retried after 2, 4 and 8 seconds.
 - `supabase/migrations/20261202000100_payment_intents.sql`: the payments table with row-level security.
 
 Run the tests (Node 22.18 or later). Database tests run the real migrations in PGlite (PostgreSQL in WebAssembly) with a small stand-in for Supabase Auth:
@@ -46,5 +47,5 @@ All keys live in Supabase Edge Function secrets (see `.env.example` for the name
 
 1. A registered business M-Pesa paybill or till number, with its Daraja production credentials and passkey.
 2. `mpesa-stk-push` changed to charge a booking's server-side amount rather than an amount sent by the app.
-3. A reconciliation job that re-checks payments still pending after a few minutes.
+3. A scheduled reconciliation job that re-checks every user's payments still pending after a few minutes (`mpesa-reconcile` currently covers only the signed-in user, on request).
 4. Owner approval to set `MPESA_ENV=production`.
