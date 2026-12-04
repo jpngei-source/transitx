@@ -91,6 +91,10 @@ To keep link-ups on Sojona, the server watches for three patterns over 30 days: 
 
 **Matatu and bus** (`supabase/migrations/20261204001600_matatu_and_bus.sql`, `apps/mobile/src/app/transit`, `drive/transit`): licensed operators (with the "operate public transport" checks) list routes as stages with minutes and fares from the first stage, then post departures with the seats they want to sell on Sojona. Fares are fixed, with no negotiation. Passengers search by where they board, where they get off and the day, and book up to 4 seats. Booking charges the KSh 10 fee to each side and shows a boarding reference, the plate and the crew's number; the fare is paid to the crew as usual. Seats are counted per section of the route, so seats freed along the way are sold again. See [ADR 0012](docs/decisions/0012-matatu-and-bus.md).
 
+## Send Money top-ups
+
+Until the till's Daraja Go Live is done, the owner can collect wallet top-ups on their own M-Pesa number: set the number and name on the admin site's **Send Money top-ups** page and switch it on. People send money, type the M-Pesa code in the app, and an administrator approves each one after checking the M-Pesa message. See ADR 0013.
+
 ## Secrets
 
 All keys live in Supabase Edge Function secrets (see `.env.example` for the names). No secret is ever committed or shipped in an app. The `.env` files are git-ignored.
