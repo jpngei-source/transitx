@@ -19,7 +19,8 @@ function RootStack() {
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="sign-in" options={{ presentation: "modal", title: t.signIn.title }} />
-      <Stack.Screen name="verification" options={{ title: t.verification.title }} />
+      <Stack.Screen name="verification/index" options={{ title: t.verification.title }} />
+      <Stack.Screen name="verification/[capability]" options={{ title: t.verification.title }} />
     </Stack>
   );
 }
