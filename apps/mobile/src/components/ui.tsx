@@ -1,0 +1,183 @@
+// Shared building blocks. Screens compose these instead of styling from scratch.
+
+import type { ReactNode } from "react";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { minTouch, radius, space, type, useColors } from "../theme/tokens";
+import type { TrustBadge } from "../auth/AuthProvider";
+import { useI18n } from "../i18n";
+
+export function Screen({ title, children, scroll = true }: { title?: string; children: ReactNode; scroll?: boolean }) {
+  const c = useColors();
+  const body = (
+    <>
+      {title ? <Text accessibilityRole="header" style={[type.title, { color: c.text, marginBottom: space.lg }]}>{title}</Text> : null}
+      {children}
+    </>
+  );
+  return (
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: c.background }}>
+      {scroll ? (
+        <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">{body}</ScrollView>
+      ) : (
+        <View style={[styles.screen, { flex: 1 }]}>{body}</View>
+      )}
+    </SafeAreaView>
+  );
+}
+
+export function Card({ children, style }: { children: ReactNode; style?: object }) {
+  const c = useColors();
+  return <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }, style]}>{children}</View>;
+}
+
+export function Button({
+  label, onPress, variant = "primary", loading = false, disabled = false,
+}: { label: string; onPress: () => void; variant?: "primary" | "secondary" | "quiet"; loading?: boolean; disabled?: boolean }) {
+  const c = useColors();
+  const inactive = disabled || loading;
+  const bg = variant === "primary" ? c.brand : variant === "secondary" ? c.brandSoft : "transparent";
+  const fg = variant === "primary" ? c.onBrand : c.brand;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: inactive, busy: loading }}
+      disabled={inactive}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        { backgroundColor: bg, opacity: inactive ? 0.55 : pressed ? 0.85 : 1 },
+      ]}
+    >
+      {loading ? <ActivityIndicator color={fg} /> : <Text style={[type.subheading, { color: fg }]}>{label}</Text>}
+    </Pressable>
+  );
+}
+
+export function Field({ label, help, error, ...input }: TextInputProps & { label: string; help?: string; error?: string | null }) {
+  const c = useColors();
+  return (
+    <View style={{ marginBottom: space.lg }}>
+      <Text style={[type.small, { color: c.textSoft, marginBottom: space.xs, fontWeight: "600" }]}>{label}</Text>
+      <TextInput
+        accessibilityLabel={label}
+        placeholderTextColor={c.textMuted}
+        style={[styles.input, type.body, { color: c.text, borderColor: error ? c.danger : c.border, backgroundColor: c.surface }]}
+        {...input}
+      />
+      {error ? (
+        <Text accessibilityLiveRegion="polite" style={[type.small, { color: c.danger, marginTop: space.xs }]}>{error}</Text>
+      ) : help ? (
+        <Text style={[type.small, { color: c.textMuted, marginTop: space.xs }]}>{help}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+export function Notice({ tone = "info", children }: { tone?: "info" | "warning" | "danger"; children: ReactNode }) {
+  const c = useColors();
+  const map = {
+    info: { bg: c.brandSoft, fg: c.text, icon: "information-circle-outline" as const },
+    warning: { bg: c.warningSoft, fg: c.text, icon: "alert-circle-outline" as const },
+    danger: { bg: c.dangerSoft, fg: c.text, icon: "warning-outline" as const },
+  }[tone];
+  return (
+    <View style={[styles.notice, { backgroundColor: map.bg }]} accessibilityRole="alert">
+      <Ionicons name={map.icon} size={20} color={map.fg} />
+      <Text style={[type.small, { color: map.fg, flex: 1 }]}>{children}</Text>
+    </View>
+  );
+}
+
+export function EmptyState({ icon, title, hint }: { icon: keyof typeof Ionicons.glyphMap; title: string; hint: string }) {
+  const c = useColors();
+  return (
+    <View style={styles.empty}>
+      <Ionicons name={icon} size={40} color={c.textMuted} />
+      <Text style={[type.subheading, { color: c.text, marginTop: space.md }]}>{title}</Text>
+      <Text style={[type.small, { color: c.textMuted, textAlign: "center", marginTop: space.xs }]}>{hint}</Text>
+    </View>
+  );
+}
+
+export function TrustBadgeChip({ badge }: { badge: TrustBadge }) {
+  const c = useColors();
+  const { t } = useI18n();
+  const strong = badge === "provider_verified" || badge === "identity_verified";
+  const pending = badge === "provider_pending";
+  const bg = strong ? c.successSoft : pending ? c.warningSoft : c.brandSoft;
+  const fg = strong ? c.success : pending ? c.warning : c.brand;
+  const icon = strong ? "shield-checkmark" : pending ? "time-outline" : "shield-outline";
+  return (
+    <View style={[styles.chip, { backgroundColor: bg }]} accessibilityLabel={t.badge[badge]}>
+      <Ionicons name={icon} size={14} color={fg} />
+      <Text style={[type.caption, { color: fg }]}>{t.badge[badge]}</Text>
+    </View>
+  );
+}
+
+export function Row({ icon, label, hint, onPress, right }: {
+  icon: keyof typeof Ionicons.glyphMap; label: string; hint?: string; onPress?: () => void; right?: ReactNode;
+}) {
+  const c = useColors();
+  const content = (
+    <>
+      <Ionicons name={icon} size={22} color={c.brand} />
+      <View style={{ flex: 1 }}>
+        <Text style={[type.body, { color: c.text }]}>{label}</Text>
+        {hint ? <Text style={[type.small, { color: c.textMuted }]}>{hint}</Text> : null}
+      </View>
+      {right ?? (onPress ? <Ionicons name="chevron-forward" size={20} color={c.textMuted} /> : null)}
+    </>
+  );
+  return onPress ? (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.row, { opacity: pressed ? 0.7 : 1 }]}>
+      {content}
+    </Pressable>
+  ) : (
+    <View style={styles.row}>{content}</View>
+  );
+}
+
+export function Segmented<T extends string>({ options, value, onChange, label }: {
+  options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string;
+}) {
+  const c = useColors();
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[styles.segmented, { backgroundColor: c.border }]}>
+      {options.map((o) => {
+        const selected = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="radio"
+            accessibilityState={{ selected }}
+            onPress={() => onChange(o.value)}
+            style={[styles.segment, selected && { backgroundColor: c.surface }]}
+          >
+            <Text style={[type.small, { color: selected ? c.text : c.textSoft, fontWeight: selected ? "700" : "500" }]}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function Loading() {
+  const c = useColors();
+  return <View style={styles.empty}><ActivityIndicator color={c.brand} /></View>;
+}
+
+const styles = StyleSheet.create({
+  screen: { padding: space.lg, paddingBottom: space.xxl },
+  card: { borderWidth: 1, borderRadius: radius.lg, padding: space.lg },
+  button: { minHeight: minTouch, borderRadius: radius.md, alignItems: "center", justifyContent: "center", paddingHorizontal: space.lg },
+  input: { minHeight: minTouch, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.md },
+  notice: { flexDirection: "row", gap: space.sm, padding: space.md, borderRadius: radius.md, marginBottom: space.lg, alignItems: "flex-start" },
+  empty: { alignItems: "center", justifyContent: "center", paddingVertical: space.xxl * 2, paddingHorizontal: space.xl },
+  chip: { flexDirection: "row", alignItems: "center", gap: space.xs, alignSelf: "flex-start", paddingHorizontal: space.sm, paddingVertical: space.xs, borderRadius: radius.pill },
+  row: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: minTouch + 8, paddingVertical: space.sm },
+  segmented: { flexDirection: "row", borderRadius: radius.pill, padding: 3 },
+  segment: { flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, paddingHorizontal: space.md },
+});
