@@ -110,7 +110,7 @@ describe("cargo requests, quotes and jobs", () => {
   });
 
   test("a request reaches suitable transporters, with those already heading that way first", async () => {
-    await asUser(db, kiprop, () => db.query(`select public.post_return_trip($1, $2, $3, $4, $5, $6, $7, current_date, 20000)`,
+    await asUser(db, kiprop, () => db.query(`select public.post_return_trip($1, $2, $3, $4, $5, $6, $7, (now() at time zone 'Africa/Nairobi')::date, 20000)`,
       [kTrailer, INDUSTRIAL_AREA.name, INDUSTRIAL_AREA.lat, INDUSTRIAL_AREA.lng, NAKURU.name, NAKURU.lat, NAKURU.lng]));
     const req = await ask(db, shopkeeper, { kg: 3000 });
     const told = await rows<{ user_id: string; data: { on_the_way: boolean } }>(db,
