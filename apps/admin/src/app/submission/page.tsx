@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Fragment, Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { BADGE_LABELS, CAPABILITY_LABELS, displayPhone, formatDate, formatDateTime } from "@/lib/format";
@@ -13,6 +13,7 @@ type Submission = {
   user: { display_name: string; phone: string | null; email: string | null; created_at: string } | null;
 };
 type Requirement = { document_type: string; label: string; mandatory: boolean; has_expiry: boolean; sort_order: number };
+type Vehicle = { category: string; make: string; model: string; colour: string; plate: string; seats: number; year: number | null; active: boolean };
 type Doc = { document_type: string; storage_path: string; expires_on: string | null; uploaded_at: string; url?: string };
 
 export default function SubmissionPage() {
@@ -30,6 +31,7 @@ function SubmissionDetail() {
   const [reqs, setReqs] = useState<Requirement[]>([]);
   const [docs, setDocs] = useState<Doc[]>([]);
   const [badge, setBadge] = useState<string | null>(null);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [expiry, setExpiry] = useState("");
@@ -47,11 +49,13 @@ function SubmissionDetail() {
     if (s.error) return setError(s.error.message);
     if (!s.data) return setError("Submission not found, or you don't have access to it.");
     const submission = s.data as unknown as Submission;
-    const [r, d, b] = await Promise.all([
+    const [r, d, b, v] = await Promise.all([
       db.from("verification_requirements").select("document_type, label, mandatory, has_expiry, sort_order")
         .eq("country_code", submission.country_code).eq("capability", submission.capability).order("sort_order"),
       db.from("verification_documents").select("document_type, storage_path, expires_on, uploaded_at").eq("submission_id", id),
       db.rpc("trust_badge", { p_user: submission.user_id }),
+      db.from("vehicles").select("category, make, model, colour, plate, seats, year, active")
+        .eq("owner_id", submission.user_id).order("created_at"),
     ]);
     if (r.error || d.error) return setError((r.error ?? d.error)!.message);
     let documents = d.data as Doc[];
@@ -67,6 +71,7 @@ function SubmissionDetail() {
     setReqs(r.data as Requirement[]);
     setDocs(documents);
     setBadge((b.data as string | null) ?? null);
+    setVehicles((v.data as Vehicle[] | null) ?? []);
     const earliest = documents.map((x) => x.expires_on).filter(Boolean).sort()[0];
     setExpiry(earliest ? earliest.slice(0, 10) : "");
   }, [id]);
@@ -126,6 +131,30 @@ function SubmissionDetail() {
               <dt>Trust badge</dt><dd>{badge ? BADGE_LABELS[badge] ?? badge : "—"}</dd>
             </dl>
           </div>
+
+          {sub.capability === "share_private_journeys" || vehicles.length ? (
+            <div className="card">
+              <h2 style={{ marginTop: 0 }}>Vehicles</h2>
+              {vehicles.length === 0 ? (
+                <p className="muted small">No vehicle added yet. The person adds their car in the app before offering rides.</p>
+              ) : (
+                <>
+                  <p className="muted small">Check each plate against the logbook and insurance certificate.</p>
+                  <dl className="facts">
+                    {vehicles.map((x) => (
+                      <Fragment key={x.plate}>
+                        <dt>{formatPlate(x.plate)}</dt>
+                        <dd>
+                          {`${x.colour} ${x.make} ${x.model}${x.year ? ` (${x.year})` : ""}, ${x.seats} passenger seat${x.seats === 1 ? "" : "s"}`}
+                          {x.active ? "" : " · not in use"}
+                        </dd>
+                      </Fragment>
+                    ))}
+                  </dl>
+                </>
+              )}
+            </div>
+          ) : null}
 
           <div className="card">
             <h2 style={{ marginTop: 0 }}>Decision</h2>
@@ -205,4 +234,9 @@ function StatusTag({ status }: { status: string }) {
 
 function BackLink() {
   return <p><Link href="/">← Back to the queue</Link></p>;
+}
+
+/** KDA123A shown as KDA 123A. */
+function formatPlate(plate: string) {
+  return /^K[A-Z]{2}\d{3}[A-Z]?$/.test(plate) ? `${plate.slice(0, 3)} ${plate.slice(3)}` : plate;
 }

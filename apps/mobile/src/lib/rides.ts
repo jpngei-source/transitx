@@ -1,0 +1,133 @@
+// Pure helpers for ride sharing screens. Kept free of React and Supabase so they can be tested.
+
+export type LatLng = { lat: number; lng: number };
+export type Place = { id: string; name: string; region: string; kind: "town" | "area" | "landmark"; lat: number; lng: number };
+
+/** Kenya keeps East Africa Time (UTC+3) all year, with no daylight saving. */
+export const EAT_OFFSET = "+03:00";
+const EAT_MS = 3 * 3_600_000;
+
+/** Amount in minor units (cents) shown as "KES 1,250", or "KES 1,250.50" when there are cents. */
+export function formatMoney(minor: number, currency = "KES"): string {
+  const whole = Math.trunc(minor / 100);
+  const cents = Math.abs(minor % 100);
+  const grouped = Math.abs(whole).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const sign = minor < 0 ? "-" : "";
+  return `${currency} ${sign}${grouped}${cents ? `.${cents.toString().padStart(2, "0")}` : ""}`;
+}
+
+/** "250", "1,250" or "KES 250.50" typed by a person, as minor units. Null if it is not an amount. */
+export function parseMoney(text: string): number | null {
+  const clean = text.replace(/kes|ksh|sh/gi, "").replace(/[\s,]/g, "");
+  if (!/^\d{1,7}(\.\d{1,2})?$/.test(clean)) return null;
+  const [whole, frac = ""] = clean.split(".");
+  return Number(whole) * 100 + Number(frac.padEnd(2, "0"));
+}
+
+/** "7:30", "07:30", "0730" or "730" as "07:30". Null if it is not a time of day. */
+export function parseTime(text: string): string | null {
+  const m = text.trim().match(/^(\d{1,2})[:.h]?(\d{2})$/);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h > 23 || min > 59) return null;
+  return `${h.toString().padStart(2, "0")}:${m[2]}`;
+}
+
+/** A day (YYYY-MM-DD) and time (HH:MM) in Kenya as an exact instant. */
+export function kenyaDateTime(day: string, time: string): Date {
+  return new Date(`${day}T${time}:00${EAT_OFFSET}`);
+}
+
+/** The calendar day in Kenya for an instant, as YYYY-MM-DD. */
+export function kenyaDay(at: Date): string {
+  return new Date(at.getTime() + EAT_MS).toISOString().slice(0, 10);
+}
+
+/** The next n days in Kenya, starting today. */
+export function upcomingDays(now: Date, n: number): string[] {
+  const start = new Date(`${kenyaDay(now)}T12:00:00Z`).getTime();
+  return Array.from({ length: n }, (_, i) => new Date(start + i * 86_400_000).toISOString().slice(0, 10));
+}
+
+const WEEKDAYS = { en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], sw: ["Jpi", "Jtt", "Jnn", "Jtn", "Alh", "Ijm", "Jmo"] };
+const MONTHS = {
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  sw: ["Jan", "Feb", "Mac", "Apr", "Mei", "Jun", "Jul", "Ago", "Sep", "Okt", "Nov", "Des"],
+};
+
+/** "Tue 8 Dec" for a YYYY-MM-DD day. */
+export function dayLabel(day: string, lang: "en" | "sw" = "en"): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  return `${WEEKDAYS[lang][d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[lang][d.getUTCMonth()]}`;
+}
+
+/** "Tue 8 Dec, 07:30" for an instant, in Kenya time. */
+export function formatKenyaDateTime(iso: string | Date, lang: "en" | "sw" = "en"): string {
+  const at = typeof iso === "string" ? new Date(iso) : iso;
+  const local = new Date(at.getTime() + EAT_MS);
+  const hh = local.getUTCHours().toString().padStart(2, "0");
+  const mm = local.getUTCMinutes().toString().padStart(2, "0");
+  return `${dayLabel(kenyaDay(at), lang)}, ${hh}:${mm}`;
+}
+
+/** Straight-line distance in metres (haversine). */
+export function distanceM(a: LatLng, b: LatLng): number {
+  const R = 6_371_008.8;
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+/** Length of a route through the given points, in metres. */
+export function routeLengthM(points: LatLng[]): number {
+  let total = 0;
+  for (let i = 1; i < points.length; i++) total += distanceM(points[i - 1], points[i]);
+  return total;
+}
+
+/** The route as the database expects it: [longitude, latitude] pairs, start to end. */
+export function routeCoordinates(points: LatLng[]): [number, number][] {
+  return points.map((p) => [Number(p.lng.toFixed(6)), Number(p.lat.toFixed(6))]);
+}
+
+/** Plates are stored without spaces in capitals: "kda 123a" becomes "KDA123A". */
+export function normalisePlate(text: string): string {
+  return text.toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+/** Kenyan private plates: K + two letters + three digits + an optional letter (KDA 123A, KBZ 456). */
+export function isKenyanPlate(text: string): boolean {
+  return /^K[A-Z]{2}\d{3}[A-Z]?$/.test(normalisePlate(text));
+}
+
+/** "KDA 123A" for display. */
+export function displayPlate(plate: string): string {
+  const p = normalisePlate(plate);
+  return /^K[A-Z]{2}\d{3}[A-Z]?$/.test(p) ? `${p.slice(0, 3)} ${p.slice(3)}` : p;
+}
+
+/** Case- and accent-insensitive place search; prefix matches first, then by popularity order given. */
+export function filterPlaces<T extends { name: string; region: string }>(places: T[], query: string, limit = 8): T[] {
+  const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const q = norm(query.trim());
+  if (!q) return places.slice(0, limit);
+  const starts: T[] = [];
+  const contains: T[] = [];
+  for (const p of places) {
+    const n = norm(p.name);
+    if (n.startsWith(q) || n.split(/[\s(]+/).some((w) => w.startsWith(q))) starts.push(p);
+    else if (n.includes(q) || norm(p.region).startsWith(q)) contains.push(p);
+  }
+  return [...starts, ...contains].slice(0, limit);
+}
+
+/** A key that makes a request safe to retry: the same key never books twice. */
+export function newRequestKey(random: () => number = Math.random): string {
+  const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+  let s = "";
+  for (let i = 0; i < 24; i++) s += chars[Math.floor(random() * chars.length)];
+  return `req-${s}`;
+}

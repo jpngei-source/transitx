@@ -164,6 +164,61 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
   );
 }
 
+/** A wrapping row of choices where one is selected (days, seats, vehicle types). */
+export function ChipGroup<T extends string | number>({ options, value, onChange, label, scroll = false }: {
+  options: { value: T; label: string; disabled?: boolean }[]; value: T | null; onChange: (v: T) => void; label: string;
+  /** One row that scrolls sideways, for long lists such as days. */
+  scroll?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <View style={{ marginBottom: space.lg }}>
+      <Text style={[type.small, { color: c.textSoft, marginBottom: space.xs, fontWeight: "600" }]}>{label}</Text>
+      <Wrap scroll={scroll} label={label}>
+        {options.map((o) => {
+          const selected = o.value === value;
+          return (
+            <Pressable
+              key={String(o.value)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected, disabled: o.disabled }}
+              disabled={o.disabled}
+              onPress={() => onChange(o.value)}
+              style={({ pressed }) => [
+                styles.choice,
+                {
+                  backgroundColor: selected ? c.brand : c.surface,
+                  borderColor: selected ? c.brand : c.border,
+                  opacity: o.disabled ? 0.4 : pressed ? 0.8 : 1,
+                },
+              ]}
+            >
+              <Text style={[type.small, { color: selected ? c.onBrand : c.text, fontWeight: selected ? "700" : "500" }]}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
+      </Wrap>
+    </View>
+  );
+}
+
+function Wrap({ scroll, label, children }: { scroll: boolean; label: string; children: ReactNode }) {
+  return scroll ? (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="radiogroup" accessibilityLabel={label}
+      contentContainerStyle={[styles.chips, { flexWrap: "nowrap" }]}>
+      {children}
+    </ScrollView>
+  ) : (
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.chips}>{children}</View>
+  );
+}
+
+/** A small heading above a group of cards or rows. */
+export function SectionTitle({ children }: { children: ReactNode }) {
+  const c = useColors();
+  return <Text accessibilityRole="header" style={[type.subheading, { color: c.text, marginTop: space.lg, marginBottom: space.md }]}>{children}</Text>;
+}
+
 export function Loading() {
   const c = useColors();
   return <View style={styles.empty}><ActivityIndicator color={c.brand} /></View>;
@@ -179,5 +234,7 @@ const styles = StyleSheet.create({
   chip: { flexDirection: "row", alignItems: "center", gap: space.xs, alignSelf: "flex-start", paddingHorizontal: space.sm, paddingVertical: space.xs, borderRadius: radius.pill },
   row: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: minTouch + 8, paddingVertical: space.sm },
   segmented: { flexDirection: "row", borderRadius: radius.pill, padding: 3 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  choice: { minHeight: 40, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space.md, alignItems: "center", justifyContent: "center" },
   segment: { flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, paddingHorizontal: space.md },
 });

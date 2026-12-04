@@ -88,6 +88,23 @@ describe("ride sharing", () => {
     vehicle = await addVehicle(db, driver);
   });
 
+  test("the place list is readable without signing in and lies within Kenya", async () => {
+    await db.exec(`set role anon`);
+    try {
+      const places = await rows<{ name: string; lat: number; lng: number }>(db, `select name, lat, lng from public.places`);
+      assert.ok(places.length >= 70, `${places.length} places`);
+      for (const p of places) {
+        assert.ok(p.lat > -4.8 && p.lat < 4.7 && p.lng > 33.9 && p.lng < 41.95, `${p.name} is outside Kenya`);
+      }
+      const thika = places.find((p) => p.name === "Thika")!;
+      assert.deepEqual([thika.lat, thika.lng], [THIKA.lat, THIKA.lng]);
+      await assert.rejects(db.query(`insert into public.places (country_code, name, region, kind, location)
+        values ('KE', 'Fake', 'Nairobi', 'town', 'POINT(36.8 -1.3)')`), /permission denied/);
+    } finally {
+      await db.exec(`reset role`);
+    }
+  });
+
   test("suggested contribution follows distance, with a minimum fare", async () => {
     const short = await one<{ min_minor: number; max_minor: number; suggested_minor: number; currency: string }>(
       db, `select * from public.suggested_contribution(10000)`);

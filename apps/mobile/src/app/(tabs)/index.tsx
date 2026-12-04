@@ -1,11 +1,10 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Button, Card, Notice, Screen, Segmented, TrustBadgeChip } from "../../components/ui";
+import { Notice, Screen, Segmented, TrustBadgeChip } from "../../components/ui";
+import { DriveHome } from "../../components/DriveHome";
 import { PLACEHOLDER_NAME, useAuth, type AppMode } from "../../auth/AuthProvider";
 import { useI18n } from "../../i18n";
 import { searchEnabled, services } from "../../features";
-import { isBackendConfigured } from "../../lib/supabase";
 import { radius, space, type, useColors } from "../../theme/tokens";
 
 type Tile = { key: keyof typeof services; icon: keyof typeof Ionicons.glyphMap; title: string; hint: string };
@@ -34,7 +33,7 @@ export default function Home() {
           ]}
         />
       </View>
-      {mode === "travel" ? <TravelHome /> : <ProviderHome />}
+      {mode === "travel" ? <TravelHome /> : <DriveHome />}
     </Screen>
   );
 }
@@ -94,27 +93,6 @@ function TravelHome() {
         })}
       </View>
     </>
-  );
-}
-
-function ProviderHome() {
-  const c = useColors();
-  const { t } = useI18n();
-  const { session } = useAuth();
-  return (
-    <Card>
-      <Text style={[type.heading, { color: c.text, marginBottom: space.sm }]}>{t.home.providerTitle}</Text>
-      <Text style={[type.body, { color: c.textSoft, marginBottom: space.lg }]}>
-        {session ? t.home.providerIntro : t.home.signInToProvide}
-      </Text>
-      {session ? (
-        <Button label={t.home.openVerification} onPress={() => router.push("/verification")} />
-      ) : isBackendConfigured ? (
-        <Button label={t.account.signIn} onPress={() => router.push("/sign-in")} />
-      ) : (
-        <Notice tone="warning">{t.common.backendMissing}</Notice>
-      )}
-    </Card>
   );
 }
 

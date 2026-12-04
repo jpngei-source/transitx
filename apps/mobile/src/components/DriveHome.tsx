@@ -1,0 +1,142 @@
+import { useCallback, useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Button, Card, EmptyState, Loading, Notice, Row, SectionTitle } from "./ui";
+import { useAuth } from "../auth/AuthProvider";
+import { useI18n } from "../i18n";
+import { isBackendConfigured, supabase } from "../lib/supabase";
+import { formatKenyaDateTime } from "../lib/rides";
+import { space, type, useColors } from "../theme/tokens";
+
+type Status = "draft" | "pending" | "approved" | "rejected" | "expired";
+type Journey = {
+  id: string; origin_name: string; destination_name: string; departs_at: string; status: "scheduled" | "in_progress";
+  seats_total: number; seats_booked: number; seats_held: number;
+};
+type State =
+  | { kind: "loading" }
+  | { kind: "failed" }
+  | { kind: "unverified"; identity?: Status; driver?: Status }
+  | { kind: "ready"; vehicles: number; journeys: Journey[] };
+
+/** Drive & Earn home: the verification steps until they are approved, then the driver's journeys. */
+export function DriveHome() {
+  const c = useColors();
+  const { t, language } = useI18n();
+  const { session } = useAuth();
+  const [state, setState] = useState<State>({ kind: "loading" });
+
+  const load = useCallback(async () => {
+    if (!supabase || !session) return;
+    const uid = session.user.id;
+    const can = await supabase.rpc("can_share_journeys", { p_user: uid });
+    if (can.error) return setState({ kind: "failed" });
+    if (!can.data) {
+      const subs = await supabase
+        .from("verification_submissions")
+        .select("capability, status")
+        .eq("user_id", uid)
+        .in("capability", ["identity", "share_private_journeys"])
+        .order("created_at", { ascending: false });
+      if (subs.error) return setState({ kind: "failed" });
+      const latest = (cap: string) => (subs.data as { capability: string; status: Status }[]).find((s) => s.capability === cap)?.status;
+      return setState({ kind: "unverified", identity: latest("identity"), driver: latest("share_private_journeys") });
+    }
+    const [v, j] = await Promise.all([
+      supabase.from("vehicles").select("id", { count: "exact", head: true }).eq("owner_id", uid).eq("active", true),
+      supabase
+        .from("journeys")
+        .select("id, origin_name, destination_name, departs_at, status, seats_total, seats_booked, seats_held")
+        .eq("driver_id", uid)
+        .in("status", ["scheduled", "in_progress"])
+        .gt("arrives_at", new Date().toISOString())
+        .order("departs_at"),
+    ]);
+    if (v.error || j.error) return setState({ kind: "failed" });
+    setState({ kind: "ready", vehicles: v.count ?? 0, journeys: j.data as Journey[] });
+  }, [session]);
+
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  if (!session) {
+    return (
+      <Card>
+        <Text style={[type.heading, { color: c.text, marginBottom: space.sm }]}>{t.home.providerTitle}</Text>
+        <Text style={[type.body, { color: c.textSoft, marginBottom: space.lg }]}>{t.home.signInToProvide}</Text>
+        {isBackendConfigured ? (
+          <Button label={t.account.signIn} onPress={() => router.push("/sign-in")} />
+        ) : (
+          <Notice tone="warning">{t.common.backendMissing}</Notice>
+        )}
+      </Card>
+    );
+  }
+  if (state.kind === "loading") return <Loading />;
+  if (state.kind === "failed") {
+    return (
+      <>
+        <Notice tone="danger">{t.common.error}</Notice>
+        <Button label={t.common.retry} onPress={() => void load()} />
+      </>
+    );
+  }
+
+  if (state.kind === "unverified") {
+    const step = (label: string, status?: Status) => {
+      const done = status === "approved";
+      const tone = done ? c.success : status === "rejected" || status === "expired" ? c.danger : status === "pending" ? c.warning : c.textMuted;
+      return (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm }}>
+          <Ionicons name={done ? "checkmark-circle" : status === "pending" ? "time-outline" : "ellipse-outline"} size={22} color={tone} />
+          <Text style={[type.body, { color: c.text, flex: 1 }]}>{label}</Text>
+          <Text style={[type.caption, { color: tone }]}>{status ? t.verification[status] : t.verification.notStarted}</Text>
+        </View>
+      );
+    };
+    return (
+      <Card>
+        <Text style={[type.heading, { color: c.text, marginBottom: space.sm }]}>{t.drive.offerRides}</Text>
+        <Text style={[type.body, { color: c.textSoft, marginBottom: space.md }]}>{t.drive.verifyIntro}</Text>
+        {step(t.drive.stepIdentity, state.identity)}
+        {step(t.drive.stepDriver, state.driver)}
+        <View style={{ marginTop: space.lg }}>
+          <Button label={t.drive.continueVerification} onPress={() => router.push("/verification")} />
+        </View>
+      </Card>
+    );
+  }
+
+  return (
+    <>
+      <Button label={t.drive.offerJourney} onPress={() => router.push(state.vehicles ? "/drive/publish" : "/drive/vehicles")} />
+      <Card style={{ marginTop: space.lg }}>
+        <Row icon="car-outline" label={t.drive.vehicles} hint={t.drive.vehiclesHint(state.vehicles)} onPress={() => router.push("/drive/vehicles")} />
+      </Card>
+      <SectionTitle>{t.drive.upcoming}</SectionTitle>
+      {state.journeys.length === 0 ? (
+        <EmptyState icon="navigate-outline" title={t.drive.noJourneys} hint={t.drive.noJourneysHint} />
+      ) : (
+        state.journeys.map((j) => (
+          <Pressable
+            key={j.id}
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: "/drive/journey/[id]", params: { id: j.id } })}
+            style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1, marginBottom: space.md })}
+          >
+            <Card>
+              <Text style={[type.subheading, { color: c.text }]}>{`${j.origin_name} → ${j.destination_name}`}</Text>
+              <Text style={[type.small, { color: c.textSoft, marginTop: space.xs }]}>
+                {`${formatKenyaDateTime(j.departs_at, language)} · ${t.drive.statuses[j.status]}`}
+              </Text>
+              <Text style={[type.small, { color: c.textMuted, marginTop: space.xs }]}>{t.drive.seatsSummary(j.seats_booked, j.seats_total)}</Text>
+              {j.seats_held > 0 ? (
+                <Text style={[type.small, { color: c.warning, fontWeight: "600", marginTop: space.xs }]}>{t.drive.seatsRequested(j.seats_held)}</Text>
+              ) : null}
+            </Card>
+          </Pressable>
+        ))
+      )}
+    </>
+  );
+}
