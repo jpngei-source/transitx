@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Notice, Screen, Segmented, TrustBadgeChip } from "../../components/ui";
 import { DriveHome } from "../../components/DriveHome";
@@ -54,14 +55,16 @@ function TravelHome() {
   ];
   return (
     <>
-      <View
+      <Pressable
         accessibilityRole="search"
         accessibilityState={{ disabled: !searchEnabled }}
-        style={[styles.search, { backgroundColor: c.surface, borderColor: c.border, opacity: searchEnabled ? 1 : 0.7 }]}
+        disabled={!searchEnabled}
+        onPress={() => router.push("/travel/search")}
+        style={({ pressed }) => [styles.search, { backgroundColor: c.surface, borderColor: c.border, opacity: !searchEnabled ? 0.7 : pressed ? 0.85 : 1 }]}
       >
         <Ionicons name="search" size={20} color={c.textMuted} />
         <Text style={[type.body, { color: c.textMuted }]}>{t.home.whereTo}</Text>
-      </View>
+      </Pressable>
       {!searchEnabled ? <Notice>{t.home.searchSoon}</Notice> : null}
 
       <Text style={[type.subheading, { color: c.text, marginBottom: space.md }]}>{t.home.services}</Text>
@@ -75,6 +78,7 @@ function TravelHome() {
               accessibilityState={{ disabled: !enabled }}
               accessibilityHint={enabled ? tile.hint : t.home.comingSoon}
               disabled={!enabled}
+              onPress={tile.key === "rideSharing" ? () => router.push("/travel/search") : undefined}
               style={({ pressed }) => [
                 styles.tile,
                 { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? 0.85 : 1 },

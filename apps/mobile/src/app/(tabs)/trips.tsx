@@ -1,12 +1,129 @@
-import { EmptyState, Screen } from "../../components/ui";
+import { useCallback, useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Button, Card, EmptyState, Loading, Notice, Screen, SectionTitle } from "../../components/ui";
+import { useAuth } from "../../auth/AuthProvider";
 import { useI18n } from "../../i18n";
+import type { Strings } from "../../i18n/en";
+import { isBackendConfigured, supabase } from "../../lib/supabase";
+import { formatKenyaDateTime, formatMoney } from "../../lib/rides";
+import { space, type, useColors } from "../../theme/tokens";
 
-// Bookings arrive with ride sharing in Phase 2. Until then the list is honestly empty.
+type BookingStatus = keyof Strings["travel"]["statuses"];
+type JourneyStatus = keyof Strings["drive"]["statuses"];
+type Item =
+  | { kind: "booking"; id: string; journeyId: string; title: string; at: string; status: BookingStatus; detail: string; live: boolean }
+  | { kind: "journey"; id: string; journeyId: string; title: string; at: string; status: JourneyStatus; detail: string; live: boolean };
+
+type BookingRow = {
+  id: string; status: BookingStatus; seats: number; pickup_name: string; dropoff_name: string; pickup_eta: string;
+  total_minor: number; currency: string; journey: { id: string; status: JourneyStatus } | null;
+};
+type JourneyRow = {
+  id: string; origin_name: string; destination_name: string; departs_at: string; arrives_at: string; status: JourneyStatus;
+  seats_total: number; seats_booked: number;
+};
+
+// Everything the person is travelling on or driving, upcoming first.
 export default function Trips() {
-  const { t } = useI18n();
+  const c = useColors();
+  const { t, language } = useI18n();
+  const { session } = useAuth();
+  const [items, setItems] = useState<Item[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!supabase || !session) return;
+    setFailed(false);
+    const uid = session.user.id;
+    const [b, j] = await Promise.all([
+      supabase.from("bookings")
+        .select("id, status, seats, pickup_name, dropoff_name, pickup_eta, total_minor, currency, journey:journeys(id, status)")
+        .eq("passenger_id", uid).order("pickup_eta", { ascending: false }).limit(50),
+      supabase.from("journeys")
+        .select("id, origin_name, destination_name, departs_at, arrives_at, status, seats_total, seats_booked")
+        .eq("driver_id", uid).order("departs_at", { ascending: false }).limit(50),
+    ]);
+    if (b.error || j.error) return setFailed(true);
+    const now = Date.now();
+    const bookings: Item[] = (b.data as unknown as BookingRow[]).map((r) => ({
+      kind: "booking", id: r.id, journeyId: r.journey?.id ?? "", title: `${r.pickup_name} → ${r.dropoff_name}`, at: r.pickup_eta,
+      status: r.status, detail: `${t.drive.seatsCount(r.seats)} · ${formatMoney(r.total_minor, r.currency)}`,
+      live: (r.status === "requested" || r.status === "confirmed") && Date.parse(r.pickup_eta) > now - 6 * 3_600_000,
+    }));
+    const journeys: Item[] = (j.data as JourneyRow[]).map((r) => ({
+      kind: "journey", id: r.id, journeyId: r.id, title: `${r.origin_name} → ${r.destination_name}`, at: r.departs_at,
+      status: r.status, detail: t.drive.seatsSummary(r.seats_booked, r.seats_total),
+      live: (r.status === "scheduled" || r.status === "in_progress") && Date.parse(r.arrives_at) > now,
+    }));
+    setItems([...bookings, ...journeys]);
+  }, [session, t]);
+
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  if (!session) {
+    return (
+      <Screen title={t.trips.title}>
+        <EmptyState icon="receipt-outline" title={t.trips.empty} hint={t.trips.emptyHint} />
+        {isBackendConfigured ? <Button label={t.account.signIn} onPress={() => router.push("/sign-in")} /> : null}
+      </Screen>
+    );
+  }
+  if (failed) {
+    return (
+      <Screen title={t.trips.title}>
+        <Notice tone="danger">{t.common.error}</Notice>
+        <Button label={t.common.retry} onPress={() => void load()} />
+      </Screen>
+    );
+  }
+  if (!items) return <Loading />;
+
+  const upcoming = items.filter((i) => i.live).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const past = items.filter((i) => !i.live).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 30);
+
+  const open = (i: Item) =>
+    i.kind === "journey"
+      ? router.push({ pathname: "/drive/journey/[id]", params: { id: i.journeyId } })
+      : router.push({ pathname: "/travel/ride/[id]", params: { id: i.journeyId } });
+
+  const row = (i: Item) => {
+    const statusText = i.kind === "booking" ? t.travel.statuses[i.status] : t.drive.statuses[i.status];
+    const tone = i.kind === "booking" && i.status === "confirmed" ? c.success : i.kind === "booking" && i.status === "requested" ? c.warning : c.textMuted;
+    return (
+      <Pressable key={`${i.kind}-${i.id}`} accessibilityRole="button" onPress={() => open(i)}
+        style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1, marginBottom: space.md })}>
+        <Card style={{ opacity: i.live ? 1 : 0.7 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+            <Ionicons name={i.kind === "journey" ? "car-sport-outline" : "person-outline"} size={22} color={c.brand} />
+            <View style={{ flex: 1 }}>
+              <Text style={[type.subheading, { color: c.text }]}>{i.title}</Text>
+              <Text style={[type.small, { color: c.textSoft, marginTop: space.xs }]}>{formatKenyaDateTime(i.at, language)}</Text>
+              <Text style={[type.small, { color: c.textMuted }]}>{i.kind === "journey" ? `${t.trips.asDriver} · ${i.detail}` : i.detail}</Text>
+            </View>
+            <Text style={[type.caption, { color: tone, maxWidth: 110, textAlign: "right" }]}>{statusText}</Text>
+          </View>
+        </Card>
+      </Pressable>
+    );
+  };
+
   return (
     <Screen title={t.trips.title}>
-      <EmptyState icon="receipt-outline" title={t.trips.empty} hint={t.trips.emptyHint} />
+      {items.length === 0 ? (
+        <>
+          <EmptyState icon="receipt-outline" title={t.trips.empty} hint={t.trips.emptyHint} />
+          <Button label={t.trips.findRide} onPress={() => router.push("/travel/search")} />
+        </>
+      ) : (
+        <>
+          {upcoming.length ? <SectionTitle>{t.trips.upcoming}</SectionTitle> : null}
+          {upcoming.map(row)}
+          {past.length ? <SectionTitle>{t.trips.past}</SectionTitle> : null}
+          {past.map(row)}
+        </>
+      )}
     </Screen>
   );
 }

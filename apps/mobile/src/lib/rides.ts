@@ -131,3 +131,37 @@ export function newRequestKey(random: () => number = Math.random): string {
   for (let i = 0; i < 24; i++) s += chars[Math.floor(random() * chars.length)];
   return `req-${s}`;
 }
+
+export type TimeSlot = "any" | "morning" | "afternoon" | "evening";
+const SLOT_HOURS: Record<TimeSlot, [string, string]> = {
+  any: ["00:00", "23:59"],
+  morning: ["05:00", "12:00"],
+  afternoon: ["12:00", "17:00"],
+  evening: ["17:00", "23:59"],
+};
+
+/** The search window for a day and part of the day, in Kenya time. Null when it is already over. */
+export function searchWindow(day: string, slot: TimeSlot, now: Date = new Date()): { earliest: Date; latest: Date } | null {
+  const [from, to] = SLOT_HOURS[slot];
+  const latest = kenyaDateTime(day, to);
+  if (latest.getTime() <= now.getTime()) return null;
+  const start = kenyaDateTime(day, from);
+  return { earliest: start.getTime() < now.getTime() ? now : start, latest };
+}
+
+export type SortKey = "best" | "cheapest" | "earliest";
+type Sortable = { score: number | string; price_per_seat_minor: number; pickup_eta: string };
+
+/** Results arrive best match first; people can re-sort by price or time. */
+export function sortMatches<T extends Sortable>(rows: T[], key: SortKey): T[] {
+  const copy = [...rows];
+  if (key === "cheapest") copy.sort((a, b) => a.price_per_seat_minor - b.price_per_seat_minor || Number(b.score) - Number(a.score));
+  else if (key === "earliest") copy.sort((a, b) => Date.parse(a.pickup_eta) - Date.parse(b.pickup_eta));
+  else copy.sort((a, b) => Number(b.score) - Number(a.score));
+  return copy;
+}
+
+/** "350 m" or "2.4 km". */
+export function formatDistance(m: number): string {
+  return m < 1000 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`;
+}

@@ -75,3 +75,34 @@ test("request keys are long enough for the database and differ each time", () =>
   assert.match(a, /^req-[a-z0-9]{24}$/);
   assert.notEqual(a, newRequestKey());
 });
+
+test("search windows follow the part of the day in Kenya time and never start in the past", async () => {
+  const { searchWindow } = await import("../apps/mobile/src/lib/rides.ts");
+  const morning = searchWindow("2026-12-08", "morning", new Date("2026-12-01T00:00:00Z"))!;
+  assert.equal(morning.earliest.toISOString(), "2026-12-08T02:00:00.000Z");
+  assert.equal(morning.latest.toISOString(), "2026-12-08T09:00:00.000Z");
+  const now = new Date("2026-12-08T06:00:00Z"); // 09:00 in Nairobi
+  assert.equal(searchWindow("2026-12-08", "morning", now)!.earliest.toISOString(), now.toISOString());
+  assert.equal(searchWindow("2026-12-08", "morning", new Date("2026-12-08T10:00:00Z")), null, "morning is over");
+});
+
+test("results can be re-sorted by price or time", async () => {
+  const { sortMatches } = await import("../apps/mobile/src/lib/rides.ts");
+  const rows = [
+    { id: "a", score: "0.9", price_per_seat_minor: 50000, pickup_eta: "2026-12-08T06:00:00Z" },
+    { id: "b", score: "0.7", price_per_seat_minor: 30000, pickup_eta: "2026-12-08T05:00:00Z" },
+    { id: "c", score: "0.8", price_per_seat_minor: 30000, pickup_eta: "2026-12-08T07:00:00Z" },
+  ];
+  assert.deepEqual(sortMatches(rows, "best").map((r) => r.id), ["a", "c", "b"]);
+  assert.deepEqual(sortMatches(rows, "cheapest").map((r) => r.id), ["c", "b", "a"], "same price: better match first");
+  assert.deepEqual(sortMatches(rows, "earliest").map((r) => r.id), ["b", "a", "c"]);
+  assert.deepEqual(rows.map((r) => r.id), ["a", "b", "c"], "the original list is untouched");
+});
+
+test("distances read naturally", async () => {
+  const { formatDistance } = await import("../apps/mobile/src/lib/rides.ts");
+  assert.equal(formatDistance(12), "50 m");
+  assert.equal(formatDistance(337), "350 m");
+  assert.equal(formatDistance(2420), "2.4 km");
+  assert.equal(formatDistance(14800), "15 km");
+});
