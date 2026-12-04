@@ -51,15 +51,15 @@ export async function hashCode(secret: string, channel: Channel, destination: st
 
 /** One short GSM-7 message (well under 160 characters), so each code costs a single SMS. */
 export function smsText(code: string, minutes: number): string {
-  return `TransitX code: ${code}. Valid ${minutes} min. Never share it.`;
+  return `Sojona code: ${code}. Valid ${minutes} min. Never share it.`;
 }
 
 export function emailContent(code: string, minutes: number): { subject: string; text: string; html: string } {
   return {
-    subject: `${code} is your TransitX code`,
-    text: `Your TransitX sign-in code is ${code}.\n\nIt expires in ${minutes} minutes. Never share it with anyone. If you didn't ask for it, ignore this email.`,
+    subject: `${code} is your Sojona code`,
+    text: `Your Sojona sign-in code is ${code}.\n\nIt expires in ${minutes} minutes. Never share it with anyone. If you didn't ask for it, ignore this email.`,
     html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:420px;margin:0 auto;padding:24px;color:#0F1729">
-<p style="font-size:18px;font-weight:700;color:#0B5FFF;margin:0 0 16px">TransitX</p>
+<p style="font-size:18px;font-weight:700;color:#0B5FFF;margin:0 0 16px">Sojona</p>
 <p style="margin:0 0 8px">Your sign-in code is</p>
 <p style="font-size:32px;font-weight:700;letter-spacing:6px;margin:0 0 16px">${code}</p>
 <p style="margin:0 0 8px;color:#4A5568">It expires in ${minutes} minutes. Never share it with anyone.</p>

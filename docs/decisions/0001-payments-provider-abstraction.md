@@ -4,7 +4,7 @@ Date: 2026-12-02. Status: accepted.
 
 ## Context
 
-TransitX starts in Kenya with M-Pesa but must add cards and other countries' gateways later. Payment confirmation is a common target for fraud.
+Sojona starts in Kenya with M-Pesa but must add cards and other countries' gateways later. Payment confirmation is a common target for fraud.
 
 ## Decision
 

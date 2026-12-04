@@ -182,7 +182,7 @@ export class DarajaProvider implements PaymentProvider {
       PhoneNumber: phone,
       CallBackURL: this.cfg.callbackUrl,
       AccountReference: req.reference.slice(0, 12),
-      TransactionDesc: req.description.slice(0, 13) || "TransitX",
+      TransactionDesc: req.description.slice(0, 13) || "Sojona",
     });
     if (!res.ok || String(body.ResponseCode) !== "0" || typeof body.CheckoutRequestID !== "string") {
       throw new PaymentError(String(body.errorMessage ?? body.ResponseDescription ?? "M-Pesa request failed."), {

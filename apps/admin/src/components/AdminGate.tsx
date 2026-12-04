@@ -63,7 +63,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
       for (const f of factors.data.all.filter((f) => f.status === "unverified")) {
         await supabase.auth.mfa.unenroll({ factorId: f.id });
       }
-      const enrolled = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "TransitX admin" });
+      const enrolled = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "Sojona admin" });
       if (enrolled.error) return setError(enrolled.error.message);
       return setStage({ kind: "enrol", factorId: enrolled.data.id, qr: enrolled.data.totp.qr_code, secret: enrolled.data.totp.secret });
     }
@@ -105,7 +105,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
     case "not-admin":
       return (
         <Centered title="No admin access">
-          <p className="muted">This account is not a TransitX administrator. Ask the platform owner to add you.</p>
+          <p className="muted">This account is not a Sojona administrator. Ask the platform owner to add you.</p>
           <button className="btn secondary" onClick={signOut}>Sign out</button>
         </Centered>
       );
@@ -127,7 +127,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
     case "verify":
       return (
         <Centered title="Enter your authenticator code">
-          <p className="muted">Open your authenticator app and enter the 6-digit code for TransitX.</p>
+          <p className="muted">Open your authenticator app and enter the 6-digit code for Sojona.</p>
           <CodeForm factorId={stage.factorId} onDone={() => void resolve(session)} />
           {error ? <p className="error">{error}</p> : null}
           <button className="btn quiet" onClick={signOut}>Use a different account</button>
@@ -200,7 +200,7 @@ function Centered({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="centered">
       <div className="panel">
-        <div className="brand">TransitX <span>Admin</span></div>
+        <div className="brand">Sojona <span>Admin</span></div>
         <h1>{title}</h1>
         {children}
       </div>
@@ -215,7 +215,7 @@ function Shell({ admin, onSignOut, children }: { admin: Admin; onSignOut: () => 
   return (
     <div className="shell">
       <header className="topbar">
-        <Link href="/" className="brand">TransitX <span>Admin</span></Link>
+        <Link href="/" className="brand">Sojona <span>Admin</span></Link>
         <nav>
           {canReview ? <Link href="/">Verification queue</Link> : null}
           <Link href="/safety/">Safety alerts</Link>

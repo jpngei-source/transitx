@@ -31,8 +31,8 @@ const rideAsTrip = (r: RideDetails, waiting: string): Details => ({
 
 // SOS and trip sharing for one journey, for the driver or a passenger on it, or (with ride=1) for an
 // on-demand ride. A ride's SOS also sends the phone's position when the person allows it.
-// Every SOS action tells the TransitX safety team; calls and texts go from the person's own phone,
-// so they work even if TransitX can't be reached.
+// Every SOS action tells the Sojona safety team; calls and texts go from the person's own phone,
+// so they work even if Sojona can't be reached.
 export default function Safety() {
   const c = useColors();
   const { t, language } = useI18n();

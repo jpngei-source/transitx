@@ -1,4 +1,4 @@
-// TransitX design tokens. Every screen takes colours, spacing and type from here,
+// Sojona design tokens. Every screen takes colours, spacing and type from here,
 // so the product looks consistent and the brand can change in one place.
 
 import { useColorScheme } from "react-native";

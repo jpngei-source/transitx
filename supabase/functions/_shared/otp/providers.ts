@@ -171,11 +171,11 @@ export function smsProvider(name: string, env: Env, http: Fetch = fetch): SmsPro
 // Email
 // ---------------------------------------------------------------------------
 
-/** "TransitX <codes@example.com>" → name and address. */
+/** "Sojona <codes@example.com>" → name and address. */
 function sender(env: Env): { name: string; email: string; formatted: string } {
   const from = need(env, "OTP_EMAIL_FROM", "Email");
   const m = from.match(/^\s*(.*?)\s*<([^>]+)>\s*$/);
-  return m ? { name: m[1] || "TransitX", email: m[2], formatted: from } : { name: "TransitX", email: from.trim(), formatted: `TransitX <${from.trim()}>` };
+  return m ? { name: m[1] || "Sojona", email: m[2], formatted: from } : { name: "Sojona", email: from.trim(), formatted: `Sojona <${from.trim()}>` };
 }
 
 /** Resend (https://resend.com/docs/api-reference/emails/send-email). */
