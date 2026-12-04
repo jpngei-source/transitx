@@ -51,6 +51,9 @@ const ICONS: Record<Kind, keyof typeof Ionicons.glyphMap> = {
   cargo_collected: "navigate-outline",
   cargo_delivered: "star-outline",
   cargo_cancelled: "remove-circle-outline",
+  transit_booked: "bus-outline",
+  transit_booking_cancelled: "remove-circle-outline",
+  transit_cancelled: "close-circle-outline",
 };
 
 // Booking and ride updates and new messages, newest first. Tapping one opens what it is about.
@@ -85,6 +88,10 @@ export default function Inbox() {
     if (!n.read_at) void markRead([n.id]);
     if (n.kind === "wallet_credited" || n.kind === "fee_refunded") {
       router.push("/wallet");
+    } else if ((n.kind === "transit_booked" || n.kind === "transit_booking_cancelled") && n.data.departure_id) {
+      router.push({ pathname: "/drive/transit/departure/[id]", params: { id: n.data.departure_id } });
+    } else if (n.kind === "transit_cancelled" && n.data.transit_booking_id) {
+      router.push({ pathname: "/transit/ticket/[id]", params: { id: n.data.transit_booking_id } });
     } else if (n.kind === "cargo_message" && n.data.cargo_quote_id) {
       router.push({ pathname: "/quote-chat/[quote]", params: { quote: n.data.cargo_quote_id, kind: "cargo",
         name: (n.data.to === "provider" ? n.data.owner_name : n.data.provider_name) ?? "" } });

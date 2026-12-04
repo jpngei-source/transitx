@@ -54,7 +54,7 @@ function TravelHome() {
     { kind: "tuktuk", label: t.home.tiles.tuktuk, enabled: services.onDemand, go: () => router.push({ pathname: "/ride/request", params: { class: "tuktuk" } }) },
     { kind: "taxi", label: t.home.tiles.taxi, enabled: services.onDemand, go: () => router.push({ pathname: "/ride/request", params: { class: "car" } }) },
     { kind: "share", label: t.home.tiles.share, enabled: services.rideSharing, go: () => router.push("/travel/search") },
-    { kind: "bus", label: t.home.tiles.bus, enabled: services.publicTransport },
+    { kind: "bus", label: t.home.tiles.bus, enabled: services.publicTransport, go: () => router.push("/transit") },
     { kind: "cargo", label: t.home.tiles.cargo, enabled: services.cargo, go: () => router.push("/cargo") },
   ];
   const tint = (k: ArtKind) => (dark ? tints[k].dark : tints[k].light);

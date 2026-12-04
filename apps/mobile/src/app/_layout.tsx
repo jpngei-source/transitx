@@ -45,6 +45,13 @@ function RootStack() {
       <Stack.Screen name="cargo/[id]" options={{ title: t.cargo.prices }} />
       <Stack.Screen name="cargo/job/[id]" options={{ title: t.cargo.jobTitle }} />
       <Stack.Screen name="drive/cargo" options={{ title: t.cargo.driveTitle }} />
+      <Stack.Screen name="transit/index" options={{ title: t.transit.title }} />
+      <Stack.Screen name="transit/book" options={{ title: t.transit.bookTitle }} />
+      <Stack.Screen name="transit/ticket/[id]" options={{ title: t.transit.ticketTitle }} />
+      <Stack.Screen name="drive/transit/index" options={{ title: t.transit.driveTitle }} />
+      <Stack.Screen name="drive/transit/route" options={{ title: t.transit.newRoute }} />
+      <Stack.Screen name="drive/transit/post" options={{ title: t.transit.postDeparture }} />
+      <Stack.Screen name="drive/transit/departure/[id]" options={{ title: t.transit.manifestTitle }} />
     </Stack>
   );
 }

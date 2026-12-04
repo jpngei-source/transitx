@@ -1,0 +1,138 @@
+import { useCallback, useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Button, Card, EmptyState, Loading, Notice, Screen, SectionTitle } from "../../../components/ui";
+import { useAuth } from "../../../auth/AuthProvider";
+import { useI18n } from "../../../i18n";
+import { supabase } from "../../../lib/supabase";
+import { displayPlate, formatKenyaDateTime, formatMoney } from "../../../lib/rides";
+import type { MyDeparture, MyRoute } from "../../../lib/transit";
+import { space, type, useColors } from "../../../theme/tokens";
+
+// The operator's matatu and bus screen: departures with their bookings, and routes with stages and fares.
+export default function DriveTransit() {
+  const c = useColors();
+  const { t, language } = useI18n();
+  const { session } = useAuth();
+  const [state, setState] = useState<{ checks: boolean; vehicles: number; routes: MyRoute[]; departures: MyDeparture[] } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ tone: "info" | "danger"; text: string } | null>(null);
+
+  const load = useCallback(async () => {
+    if (!supabase || !session) return;
+    const uid = session.user.id;
+    const [checks, v, r, d] = await Promise.all([
+      supabase.rpc("can_operate_transit", { p_user: uid }),
+      supabase.from("vehicles").select("id", { count: "exact", head: true }).eq("owner_id", uid).eq("active", true).in("category", ["matatu", "bus"]),
+      supabase.rpc("my_transit_routes"),
+      supabase.rpc("my_transit_departures"),
+    ]);
+    if (checks.error || v.error || r.error || d.error) return setFailed(true);
+    setFailed(false);
+    setState({
+      checks: checks.data === true, vehicles: v.count ?? 0,
+      routes: (r.data as MyRoute[]).map((x) => ({ ...x, min_fare_minor: Number(x.min_fare_minor),
+        stops: (x.stops ?? []).map((st) => ({ ...st, fare_minor: Number(st.fare_minor) })) })),
+      departures: d.data as MyDeparture[],
+    });
+  }, [session]);
+
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  if (!session) return <Screen><Notice>{t.common.signInRequired}</Notice></Screen>;
+  if (failed) {
+    return (
+      <Screen>
+        <Notice tone="danger">{t.common.error}</Notice>
+        <Button label={t.common.retry} onPress={() => void load()} />
+      </Screen>
+    );
+  }
+  if (!state) return <Loading />;
+  const s = t.transit;
+
+  if (!state.checks) {
+    return (
+      <Screen>
+        <Notice>{s.needChecks}</Notice>
+        <Button label={t.drive.continueVerification}
+          onPress={() => router.push({ pathname: "/verification/[capability]", params: { capability: "operate_public_transport" } })} />
+      </Screen>
+    );
+  }
+
+  const run = async (key: string, fn: () => PromiseLike<{ error: { message: string } | null }>, done?: string) => {
+    setBusy(key);
+    setMessage(null);
+    const { error } = await fn();
+    setBusy(null);
+    setMessage(error ? { tone: "danger", text: error.message || t.common.error } : done ? { tone: "info", text: done } : null);
+    await load();
+  };
+
+  return (
+    <Screen>
+      {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
+      {state.vehicles === 0 ? (
+        <>
+          <Notice tone="warning">{s.needVehicle}</Notice>
+          <Button variant="secondary" label={s.addVehicle} onPress={() => router.push("/drive/vehicles")} />
+          <View style={{ height: space.lg }} />
+        </>
+      ) : null}
+
+      <SectionTitle>{s.departures}</SectionTitle>
+      {state.departures.length === 0 ? <EmptyState icon="bus-outline" title={s.noDepartures} hint={s.noDeparturesHint} /> : null}
+      {state.departures.map((d) => {
+        const live = d.status === "scheduled" || d.status === "departed";
+        return (
+          <Pressable key={d.departure_id} accessibilityRole="button"
+            onPress={() => router.push({ pathname: "/drive/transit/departure/[id]", params: { id: d.departure_id } })}>
+            <Card style={{ marginBottom: space.md, opacity: live ? 1 : 0.7 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+                <Ionicons name="bus-outline" size={22} color={c.brand} />
+                <Text style={[type.subheading, { color: c.text, flex: 1 }]}>{s.routeLabel(d.route_number, d.route_name)}</Text>
+                <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
+              </View>
+              <Text style={[type.small, { color: c.textSoft, marginTop: space.xs }]}>
+                {s.departureLine(formatKenyaDateTime(d.departs_at, language), d.passengers, d.seats_offered)}
+              </Text>
+              <Text style={[type.small, { color: c.textMuted, marginTop: space.xs }]}>
+                {`${s.departureStatuses[d.status]} · ${displayPlate(d.plate)}`}
+              </Text>
+            </Card>
+          </Pressable>
+        );
+      })}
+      <Button label={s.postDeparture} disabled={state.routes.every((r) => !r.active) || state.vehicles === 0}
+        onPress={() => router.push("/drive/transit/post")} />
+
+      <SectionTitle>{s.routes}</SectionTitle>
+      {state.routes.length === 0 ? <EmptyState icon="git-branch-outline" title={s.noRoutes} hint={s.noRoutesHint} /> : null}
+      {state.routes.map((r) => {
+        const last = r.stops[r.stops.length - 1];
+        return (
+          <Card key={r.route_id} style={{ marginBottom: space.md, opacity: r.active ? 1 : 0.7 }}>
+            <Text style={[type.subheading, { color: c.text }]}>{s.routeLabel(r.number, r.name)}</Text>
+            <Text style={[type.small, { color: c.textSoft, marginTop: space.xs }]}>{s.stagesLine(r.stops.map((x) => x.name))}</Text>
+            <Text style={[type.small, { color: c.textMuted, marginTop: space.xs }]}>
+              {[s.kinds[r.kind], last ? formatMoney(last.fare_minor, r.currency) : null, s.shortest(formatMoney(r.min_fare_minor, r.currency)),
+                s.upcoming(r.upcoming)].filter(Boolean).join(" · ")}
+            </Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: space.md }}>
+              <Button variant="secondary" label={s.changeFares}
+                onPress={() => router.push({ pathname: "/drive/transit/route", params: { id: r.route_id } })} />
+              <Button variant="quiet" label={s.returnRoute} loading={busy === `back-${r.route_id}`}
+                onPress={() => void run(`back-${r.route_id}`, () => supabase!.rpc("create_return_route", { p_route: r.route_id }), s.returnAdded)} />
+              <Button variant="quiet" label={r.active ? s.stopSelling : s.sellAgain} loading={busy === `active-${r.route_id}`}
+                onPress={() => void run(`active-${r.route_id}`, () => supabase!.rpc("set_transit_route_active", { p_route: r.route_id, p_active: !r.active }))} />
+            </View>
+          </Card>
+        );
+      })}
+      <Button variant="secondary" label={s.newRoute} onPress={() => router.push("/drive/transit/route")} />
+    </Screen>
+  );
+}

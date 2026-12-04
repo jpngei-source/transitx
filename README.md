@@ -89,6 +89,8 @@ To keep link-ups on Sojona, the server watches for three patterns over 30 days: 
 
 **Cargo** (`supabase/migrations/20261204001500_cargo.sql`, `apps/mobile/src/app/cargo`, `drive/cargo.tsx`): a cargo owner describes the load, where it goes and when it's ready, and up to 10 transporters are told, starting with any who listed a return trip along that route. Transporters (pick-ups, vans, canters, lorries and trailers, with the "carry cargo for hire" checks) set a base and rates, quote from them, and either side can counter. Agreeing locks the price, charges the KSh 10 fee to each side and opens a job with both phone numbers and the plate; the transporter marks it collected, then delivered, and both rate each other. Requests stay open 24 hours. See [ADR 0011](docs/decisions/0011-cargo-quotes-and-return-loads.md).
 
+**Matatu and bus** (`supabase/migrations/20261204001600_matatu_and_bus.sql`, `apps/mobile/src/app/transit`, `drive/transit`): licensed operators (with the "operate public transport" checks) list routes as stages with minutes and fares from the first stage, then post departures with the seats they want to sell on Sojona. Fares are fixed, with no negotiation. Passengers search by where they board, where they get off and the day, and book up to 4 seats. Booking charges the KSh 10 fee to each side and shows a boarding reference, the plate and the crew's number; the fare is paid to the crew as usual. Seats are counted per section of the route, so seats freed along the way are sold again. See [ADR 0012](docs/decisions/0012-matatu-and-bus.md).
+
 ## Secrets
 
 All keys live in Supabase Edge Function secrets (see `.env.example` for the names). No secret is ever committed or shipped in an app. The `.env` files are git-ignored.

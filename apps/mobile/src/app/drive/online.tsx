@@ -58,7 +58,7 @@ export default function DriveOnline() {
     if (!supabase || !session) return;
     const [s, v] = await Promise.all([
       supabase.rpc("my_driver_status"),
-      supabase.from("vehicles").select("id, category, make, model, colour, plate").eq("owner_id", session.user.id).eq("active", true).not("category", "in", "(light_truck,lorry,trailer)").order("created_at"),
+      supabase.from("vehicles").select("id, category, make, model, colour, plate").eq("owner_id", session.user.id).eq("active", true).not("category", "in", "(light_truck,lorry,trailer,matatu,bus)").order("created_at"),
     ]);
     const st = (s.data as Status[] | null)?.[0];
     if (s.error || v.error || !st) return setFailed(true);
