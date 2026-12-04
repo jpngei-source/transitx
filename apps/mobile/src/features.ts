@@ -4,7 +4,7 @@
 export const services = {
   rideSharing: true, // Phase 2
   publicTransport: false, // Phase 3
-  onDemand: false, // Phase 3
+  onDemand: true, // Phase 3: taxi, boda boda and tuk-tuk now
   cargo: false, // Phase 4
 } as const;
 

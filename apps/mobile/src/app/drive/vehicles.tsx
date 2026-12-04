@@ -8,7 +8,9 @@ import { supabase } from "../../lib/supabase";
 import { displayPlate, isKenyanPlate, normalisePlate } from "../../lib/rides";
 import { space, type, useColors } from "../../theme/tokens";
 
-const CATEGORIES = ["saloon", "hatchback", "station_wagon", "suv", "van", "pickup"] as const;
+const CATEGORIES = ["saloon", "hatchback", "station_wagon", "suv", "van", "pickup", "motorbike", "tuktuk"] as const;
+// Passenger seats each type may carry (a boda boda one, a tuk-tuk up to three).
+const MAX_SEATS: Record<string, number> = { motorbike: 1, tuktuk: 3 };
 type Category = (typeof CATEGORIES)[number];
 type Vehicle = { id: string; category: Category; make: string; model: string; colour: string; plate: string; seats: number; year: number | null; active: boolean };
 
@@ -129,7 +131,7 @@ function AddVehicle({ ownerId, onSaved }: { ownerId: string; onSaved: () => void
       <ChipGroup<Category>
         label={t.drive.category}
         value={category}
-        onChange={setCategory}
+        onChange={(k) => { setCategory(k); setSeats((n) => Math.min(n, MAX_SEATS[k] ?? 7)); }}
         options={CATEGORIES.map((k) => ({ value: k, label: t.drive.categories[k] }))}
       />
       <Field label={t.drive.make} placeholder={t.drive.makePlaceholder} value={make} onChangeText={setMake} error={errors.make} autoCapitalize="words" />
@@ -143,7 +145,7 @@ function AddVehicle({ ownerId, onSaved }: { ownerId: string; onSaved: () => void
         label={t.drive.seats}
         value={seats}
         onChange={setSeats}
-        options={[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: String(n) }))}
+        options={Array.from({ length: MAX_SEATS[category] ?? 7 }, (_, i) => ({ value: i + 1, label: String(i + 1) }))}
       />
       <Field label={t.drive.year} value={year} onChangeText={setYear} keyboardType="number-pad" maxLength={4} error={errors.year} />
       {failure ? <Notice tone="danger">{failure}</Notice> : null}

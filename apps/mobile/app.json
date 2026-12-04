@@ -31,7 +31,13 @@
           "photosPermission": "TransitX lets you choose photos of your verification documents."
         }
       ],
-      "expo-document-picker"
+      "expo-document-picker",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "TransitX uses your location to find drivers near you, to show passengers where you are when you are online as a driver, and to share your position with the safety team if you press SOS."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false

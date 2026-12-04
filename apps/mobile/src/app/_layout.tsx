@@ -32,6 +32,9 @@ function RootStack() {
       <Stack.Screen name="safety/contacts" options={{ title: t.safety.contactsTitle }} />
       <Stack.Screen name="rate/[booking]" options={{ title: t.safety.rateTitle }} />
       <Stack.Screen name="trip/[token]" options={{ title: t.safety.sharedTitle }} />
+      <Stack.Screen name="ride/request" options={{ title: t.ondemand.title }} />
+      <Stack.Screen name="ride/[id]" options={{ title: t.ondemand.title }} />
+      <Stack.Screen name="drive/online" options={{ title: t.ondemand.drive }} />
     </Stack>
   );
 }

@@ -55,6 +55,9 @@ test("plates", () => {
   assert.ok(!isKenyanPlate("GK 123A"), "government plates are not private cars");
   assert.ok(!isKenyanPlate("KDA 12"));
   assert.equal(displayPlate("KDA123A"), "KDA 123A");
+  assert.ok(isKenyanPlate("KMFA 123B"), "motorbike");
+  assert.ok(!isKenyanPlate("KMFA 123"), "motorbike plates end in a letter");
+  assert.equal(displayPlate("kmfa123b"), "KMFA 123B");
 });
 
 test("place search finds by start of any word, then anywhere, keeping the given order", () => {

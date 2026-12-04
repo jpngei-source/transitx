@@ -76,7 +76,11 @@ export default function Results() {
       ) : rows && rows.length === 0 ? (
         <>
           <EmptyState icon="car-outline" title={t.travel.noneTitle} hint={t.travel.noneHint} />
-          <Button variant="secondary" label={t.travel.changeSearch} onPress={() => router.back()} />
+          {/* Nobody is sharing this route: offer a taxi, boda boda or tuk-tuk right now instead. */}
+          <View style={{ gap: space.sm }}>
+            <Button label={t.ondemand.tryNow} onPress={() => router.push({ pathname: "/ride/request", params: { from: from!.id, to: to!.id } })} />
+            <Button variant="secondary" label={t.travel.changeSearch} onPress={() => router.back()} />
+          </View>
         </>
       ) : rows ? (
         <>

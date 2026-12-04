@@ -13,7 +13,8 @@ export default function RateTrip() {
   const c = useColors();
   const { t } = useI18n();
   const { session } = useAuth();
-  const { booking, name } = useLocalSearchParams<{ booking: string; name?: string }>();
+  // The same screen rates a shared-ride booking or, with ride=1, an on-demand ride.
+  const { booking, name, ride } = useLocalSearchParams<{ booking: string; name?: string; ride?: string }>();
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
@@ -25,7 +26,10 @@ export default function RateTrip() {
   const submit = async () => {
     setBusy(true);
     setFailure(null);
-    const { error } = await supabase!.rpc("rate_trip", { p_booking: booking, p_stars: stars, p_comment: comment.trim() || null });
+    const text = comment.trim() || null;
+    const { error } = ride === "1"
+      ? await supabase!.rpc("rate_ride", { p_ride: booking, p_stars: stars, p_comment: text })
+      : await supabase!.rpc("rate_trip", { p_booking: booking, p_stars: stars, p_comment: text });
     setBusy(false);
     if (error) return setFailure(error.message || t.common.error);
     setDone(true);

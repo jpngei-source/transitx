@@ -12,7 +12,7 @@ import { formatKenyaDateTime } from "../../lib/rides";
 import { radius, space, type, useColors } from "../../theme/tokens";
 
 type Kind = keyof Strings["inbox"]["kinds"];
-type Notification = { id: string; kind: Kind; booking_id: string | null; journey_id: string | null; data: NoticeData; read_at: string | null; created_at: string };
+type Notification = { id: string; kind: Kind; booking_id: string | null; journey_id: string | null; ride_id: string | null; data: NoticeData; read_at: string | null; created_at: string };
 
 const ICONS: Record<Kind, keyof typeof Ionicons.glyphMap> = {
   booking_requested: "hand-left-outline",
@@ -25,9 +25,15 @@ const ICONS: Record<Kind, keyof typeof Ionicons.glyphMap> = {
   trip_started: "navigate-outline",
   trip_completed: "star-outline",
   sos_raised: "warning-outline",
+  ride_requested: "flash-outline",
+  ride_accepted: "checkmark-circle-outline",
+  ride_arrived: "location-outline",
+  ride_completed: "star-outline",
+  ride_cancelled_by_passenger: "remove-circle-outline",
+  ride_driver_cancelled: "refresh-circle-outline",
 };
 
-// Booking requests, answers and new messages, newest first. Tapping one opens what it is about.
+// Booking and ride updates and new messages, newest first. Tapping one opens what it is about.
 export default function Inbox() {
   const c = useColors();
   const { t, language } = useI18n();
@@ -40,7 +46,7 @@ export default function Inbox() {
     setFailed(false);
     const { data, error } = await supabase
       .from("notifications")
-      .select("id, kind, booking_id, journey_id, data, read_at, created_at")
+      .select("id, kind, booking_id, journey_id, ride_id, data, read_at, created_at")
       .order("created_at", { ascending: false })
       .limit(100);
     if (error) return setFailed(true);
@@ -57,7 +63,13 @@ export default function Inbox() {
 
   const open = (n: Notification) => {
     if (!n.read_at) void markRead([n.id]);
-    if (n.kind === "new_message" && n.booking_id) {
+    if (n.kind === "ride_requested") {
+      router.push("/drive/online");
+    } else if (n.kind === "ride_completed" && n.ride_id) {
+      router.push({ pathname: "/rate/[booking]", params: { booking: n.ride_id, ride: "1", name: n.data.driver_name ?? "" } });
+    } else if (n.ride_id) {
+      router.push({ pathname: "/ride/[id]", params: { id: n.ride_id } });
+    } else if (n.kind === "new_message" && n.booking_id) {
       router.push({ pathname: "/chat/[booking]", params: { booking: n.booking_id } });
     } else if (n.kind === "trip_completed") {
       if (n.data.to === "passenger" && n.booking_id) {

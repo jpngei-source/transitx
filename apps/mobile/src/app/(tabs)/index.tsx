@@ -78,7 +78,7 @@ function TravelHome() {
               accessibilityState={{ disabled: !enabled }}
               accessibilityHint={enabled ? tile.hint : t.home.comingSoon}
               disabled={!enabled}
-              onPress={tile.key === "rideSharing" ? () => router.push("/travel/search") : undefined}
+              onPress={tile.key === "rideSharing" ? () => router.push("/travel/search") : tile.key === "onDemand" ? () => router.push("/ride/request") : undefined}
               style={({ pressed }) => [
                 styles.tile,
                 { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? 0.85 : 1 },

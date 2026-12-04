@@ -17,10 +17,13 @@ type Journey = {
 type State =
   | { kind: "loading" }
   | { kind: "failed" }
-  | { kind: "unverified"; identity?: Status; driver?: Status }
-  | { kind: "ready"; vehicles: number; journeys: Journey[] };
+  | { kind: "unverified"; identity?: Status; driver?: Status; commercial?: Status }
+  | { kind: "ready"; share: boolean; onDemand: boolean; online: boolean; vehicles: number; journeys: Journey[] };
 
-/** Drive & Earn home: the verification steps until they are approved, then the driver's journeys. */
+/**
+ * Drive & Earn home: the verification steps until one way of driving is approved, then on-demand rides
+ * (taxi, boda boda, tuk-tuk) and the journeys the driver offers seats on.
+ */
 export function DriveHome() {
   const c = useColors();
   const { t, language } = useI18n();
@@ -30,18 +33,27 @@ export function DriveHome() {
   const load = useCallback(async () => {
     if (!supabase || !session) return;
     const uid = session.user.id;
-    const can = await supabase.rpc("can_share_journeys", { p_user: uid });
-    if (can.error) return setState({ kind: "failed" });
-    if (!can.data) {
+    const [can, me] = await Promise.all([
+      supabase.rpc("can_share_journeys", { p_user: uid }),
+      supabase.rpc("my_driver_status"),
+    ]);
+    if (can.error || me.error) return setState({ kind: "failed" });
+    const status = (me.data as { can_drive: boolean; online: boolean }[] | null)?.[0];
+    const share = !!can.data;
+    const onDemand = !!status?.can_drive;
+    if (!share && !onDemand) {
       const subs = await supabase
         .from("verification_submissions")
         .select("capability, status")
         .eq("user_id", uid)
-        .in("capability", ["identity", "share_private_journeys"])
+        .in("capability", ["identity", "share_private_journeys", "drive_commercial_passengers"])
         .order("created_at", { ascending: false });
       if (subs.error) return setState({ kind: "failed" });
       const latest = (cap: string) => (subs.data as { capability: string; status: Status }[]).find((s) => s.capability === cap)?.status;
-      return setState({ kind: "unverified", identity: latest("identity"), driver: latest("share_private_journeys") });
+      return setState({
+        kind: "unverified", identity: latest("identity"), driver: latest("share_private_journeys"),
+        commercial: latest("drive_commercial_passengers"),
+      });
     }
     const [v, j] = await Promise.all([
       supabase.from("vehicles").select("id", { count: "exact", head: true }).eq("owner_id", uid).eq("active", true),
@@ -54,7 +66,7 @@ export function DriveHome() {
         .order("departs_at"),
     ]);
     if (v.error || j.error) return setState({ kind: "failed" });
-    setState({ kind: "ready", vehicles: v.count ?? 0, journeys: j.data as Journey[] });
+    setState({ kind: "ready", share, onDemand, online: !!status?.online, vehicles: v.count ?? 0, journeys: j.data as Journey[] });
   }, [session]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
@@ -97,9 +109,11 @@ export function DriveHome() {
     return (
       <Card>
         <Text style={[type.heading, { color: c.text, marginBottom: space.sm }]}>{t.drive.offerRides}</Text>
-        <Text style={[type.body, { color: c.textSoft, marginBottom: space.md }]}>{t.drive.verifyIntro}</Text>
+        <Text style={[type.body, { color: c.textSoft, marginBottom: space.sm }]}>{t.drive.verifyIntro}</Text>
+        <Text style={[type.small, { color: c.textSoft, marginBottom: space.md }]}>{t.drive.chooseWork}</Text>
         {step(t.drive.stepIdentity, state.identity)}
         {step(t.drive.stepDriver, state.driver)}
+        {step(t.drive.stepCommercial, state.commercial)}
         <View style={{ marginTop: space.lg }}>
           <Button label={t.drive.continueVerification} onPress={() => router.push("/verification")} />
         </View>
@@ -109,12 +123,39 @@ export function DriveHome() {
 
   return (
     <>
-      <Button label={t.drive.offerJourney} onPress={() => router.push(state.vehicles ? "/drive/publish" : "/drive/vehicles")} />
+      <Card style={state.online ? { borderColor: c.success, backgroundColor: c.successSoft } : undefined}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, marginBottom: space.sm }}>
+          <Ionicons name="flash-outline" size={22} color={state.online ? c.success : c.brand} />
+          <Text style={[type.heading, { color: c.text, flex: 1 }]}>{t.ondemand.drive}</Text>
+          {state.online ? <Text style={[type.caption, { color: c.success, fontWeight: "700" }]}>{t.ondemand.onlineNow}</Text> : null}
+        </View>
+        <Text style={[type.small, { color: c.textSoft, marginBottom: space.md }]}>
+          {state.onDemand ? t.ondemand.driveIntro : t.ondemand.needChecks}
+        </Text>
+        {state.onDemand ? (
+          <Button label={state.online ? t.ondemand.requests : t.ondemand.goOnline}
+            onPress={() => router.push(state.vehicles ? "/drive/online" : "/drive/vehicles")} />
+        ) : (
+          <Button variant="secondary" label={t.drive.continueVerification}
+            onPress={() => router.push({ pathname: "/verification/[capability]", params: { capability: "drive_commercial_passengers" } })} />
+        )}
+      </Card>
       <Card style={{ marginTop: space.lg }}>
         <Row icon="car-outline" label={t.drive.vehicles} hint={t.drive.vehiclesHint(state.vehicles)} onPress={() => router.push("/drive/vehicles")} />
       </Card>
-      <SectionTitle>{t.drive.upcoming}</SectionTitle>
-      {state.journeys.length === 0 ? (
+      {!state.share ? (
+        <Card style={{ marginTop: space.lg }}>
+          <Text style={[type.subheading, { color: c.text, marginBottom: space.xs }]}>{t.drive.offerRides}</Text>
+          <Text style={[type.small, { color: c.textSoft, marginBottom: space.md }]}>{t.drive.verifyIntro}</Text>
+          <Button variant="secondary" label={t.drive.continueVerification} onPress={() => router.push("/verification")} />
+        </Card>
+      ) : (
+        <View style={{ marginTop: space.lg }}>
+          <Button label={t.drive.offerJourney} onPress={() => router.push(state.vehicles ? "/drive/publish" : "/drive/vehicles")} />
+        </View>
+      )}
+      {state.share ? <SectionTitle>{t.drive.upcoming}</SectionTitle> : null}
+      {!state.share ? null : state.journeys.length === 0 ? (
         <EmptyState icon="navigate-outline" title={t.drive.noJourneys} hint={t.drive.noJourneysHint} />
       ) : (
         state.journeys.map((j) => (

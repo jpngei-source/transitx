@@ -7,6 +7,8 @@ import { useI18n } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { displayPlate, formatKenyaDateTime } from "../../lib/rides";
 import { EMERGENCY_NUMBERS, sharedTripLink, smsUrl, tripText } from "../../lib/safety";
+import { currentPosition } from "../../lib/location";
+import { ACTIVE_RIDE, type RideStatus } from "../../lib/ondemand";
 import { space, type, useColors } from "../../theme/tokens";
 
 type Details = {
@@ -14,15 +16,29 @@ type Details = {
   driver_name: string; vehicle: string; plate: string | null;
 };
 type Contact = { id: string; name: string; phone: string };
+type RideDetails = {
+  ride_id: string; status: RideStatus; pickup_name: string; dropoff_name: string; requested_at: string;
+  driver_name: string | null; vehicle: string | null; plate: string | null;
+};
 
-// SOS and trip sharing for one journey, for the driver or a passenger on it.
+// A ride shown in the journey's shape, so the SOS text and the share message read the same for both.
+const rideAsTrip = (r: RideDetails, waiting: string): Details => ({
+  journey_id: r.ride_id,
+  status: r.status === "in_progress" ? "in_progress" : ACTIVE_RIDE.includes(r.status) ? "scheduled" : r.status === "completed" ? "completed" : "cancelled",
+  origin_name: r.pickup_name, destination_name: r.dropoff_name, departs_at: r.requested_at,
+  driver_name: r.driver_name ?? waiting, vehicle: r.vehicle ?? "", plate: r.plate,
+});
+
+// SOS and trip sharing for one journey, for the driver or a passenger on it, or (with ride=1) for an
+// on-demand ride. A ride's SOS also sends the phone's position when the person allows it.
 // Every SOS action tells the TransitX safety team; calls and texts go from the person's own phone,
 // so they work even if TransitX can't be reached.
 export default function Safety() {
   const c = useColors();
   const { t, language } = useI18n();
   const { session } = useAuth();
-  const { journey } = useLocalSearchParams<{ journey: string }>();
+  const { journey, ride } = useLocalSearchParams<{ journey: string; ride?: string }>();
+  const isRide = ride === "1";
   const [trip, setTrip] = useState<Details | null>(null);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [failed, setFailed] = useState(false);
@@ -37,21 +53,28 @@ export default function Safety() {
     if (!supabase || !session || !journey) return;
     setFailed(false);
     const [d, k] = await Promise.all([
-      supabase.rpc("journey_details", { p_journey: journey }),
+      isRide ? supabase.rpc("ride_details", { p_ride: journey }) : supabase.rpc("journey_details", { p_journey: journey }),
       supabase.from("emergency_contacts").select("id, name, phone").order("created_at"),
     ]);
-    const details = (d.data as Details[] | null)?.[0];
+    const row = (d.data as (Details | RideDetails)[] | null)?.[0];
+    const details = row && isRide ? rideAsTrip(row as RideDetails, t.ondemand.statuses.searching) : (row as Details | undefined);
     if (d.error || !details) return setFailed(true);
     setTrip(details);
     setContacts((k.data as Contact[] | null) ?? []);
-  }, [session, journey]);
+  }, [session, journey, isRide, t]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   // Raised once per visit to this screen; the server folds repeat presses into one alert anyway.
   const raiseAlert = () => {
     raised.current ??= (async () => {
-      const { error } = await supabase!.rpc("raise_sos", { p_journey: journey });
+      let error: unknown;
+      if (isRide) {
+        const here = await currentPosition();
+        ({ error } = await supabase!.rpc("raise_ride_sos", { p_ride: journey, p_lat: here?.lat ?? null, p_lng: here?.lng ?? null }));
+      } else {
+        ({ error } = await supabase!.rpc("raise_sos", { p_journey: journey }));
+      }
       setAlert(error ? "failed" : "sent");
       if (error) raised.current = null;
     })();
@@ -59,6 +82,7 @@ export default function Safety() {
   };
 
   const ensureLink = async () => {
+    if (isRide) return null; // Rides are shared as text; live links cover shared journeys for now.
     const { data, error } = await supabase!.rpc("share_trip", { p_journey: journey });
     const token = (data as { token: string }[] | null)?.[0]?.token;
     if (error || !token) return null;
@@ -99,7 +123,7 @@ export default function Safety() {
     setNotice(null);
     const url = await ensureLink();
     setBusy(false);
-    if (!url) setNotice(t.safety.noLinkYet);
+    if (!url && !isRide) setNotice(t.safety.noLinkYet);
     await Share.share({ message: t.safety.shareText(tripText(trip, when, url, displayPlate)) }).catch(() => undefined);
   };
 

@@ -98,15 +98,21 @@ export function normalisePlate(text: string): string {
   return text.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
-/** Kenyan private plates: K + two letters + three digits + an optional letter (KDA 123A, KBZ 456). */
+const CAR_PLATE = /^K[A-Z]{2}\d{3}[A-Z]?$/;
+/** Motorbikes and three-wheelers carry a four-letter prefix: KMFA 123B. */
+const BIKE_PLATE = /^K[A-Z]{3}\d{3}[A-Z]$/;
+
+/** Kenyan plates: cars KDA 123A (or the older KBZ 456), motorbikes and tuk-tuks KMFA 123B. */
 export function isKenyanPlate(text: string): boolean {
-  return /^K[A-Z]{2}\d{3}[A-Z]?$/.test(normalisePlate(text));
+  const p = normalisePlate(text);
+  return CAR_PLATE.test(p) || BIKE_PLATE.test(p);
 }
 
 /** "KDA 123A" for display. */
 export function displayPlate(plate: string): string {
   const p = normalisePlate(plate);
-  return /^K[A-Z]{2}\d{3}[A-Z]?$/.test(p) ? `${p.slice(0, 3)} ${p.slice(3)}` : p;
+  if (CAR_PLATE.test(p)) return `${p.slice(0, 3)} ${p.slice(3)}`;
+  return BIKE_PLATE.test(p) ? `${p.slice(0, 4)} ${p.slice(4)}` : p;
 }
 
 /** Case- and accent-insensitive place search; prefix matches first, then by popularity order given. */
