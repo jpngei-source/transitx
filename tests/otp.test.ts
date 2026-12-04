@@ -26,6 +26,15 @@ describe("sign-in codes", () => {
     await makeOwner(db, owner);
   });
 
+  test("at launch only email codes are on; SMS stays off until an administrator switches it on", async () => {
+    const seen = await asUser(db, member, () => db.query<{ email: boolean; sms: boolean }>(`select * from public.otp_channels()`));
+    assert.deepEqual(seen.rows[0], { email: true, sms: false });
+    const anon = await db.query<{ ok: boolean }>(`select has_function_privilege('anon', 'public.otp_channels()', 'execute') ok`);
+    assert.equal(anon.rows[0].ok, true, "the sign-in screen can ask before anyone is signed in");
+    assert.equal((await begin("254712000099")).reason, "channel_off", "no SMS is sent while it is off");
+    await db.query(`update public.otp_settings set sms_enabled = true`); // the rest of these tests use SMS
+  });
+
   test("a code is issued with the configured lifetime, and a second one must wait", async () => {
     const first = await begin(PHONE);
     assert.equal(first.ok, true);

@@ -141,7 +141,8 @@ export function Row({ icon, label, hint, onPress, right }: {
 }
 
 export function Segmented<T extends string>({ options, value, onChange, label }: {
-  options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string;
+  /** badge: a short note under the label, e.g. "Coming soon"; disabled options can't be chosen. */
+  options: { value: T; label: string; badge?: string; disabled?: boolean }[]; value: T; onChange: (v: T) => void; label: string;
 }) {
   const c = useColors();
   return (
@@ -152,11 +153,16 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
           <Pressable
             key={o.value}
             accessibilityRole="radio"
-            accessibilityState={{ selected }}
+            accessibilityState={{ selected, disabled: !!o.disabled }}
+            accessibilityHint={o.badge}
+            disabled={o.disabled}
             onPress={() => onChange(o.value)}
             style={[styles.segment, selected && { backgroundColor: c.surface }]}
           >
-            <Text style={[type.small, { color: selected ? c.text : c.textSoft, fontWeight: selected ? "700" : "500" }]}>{o.label}</Text>
+            <Text style={[type.small, { color: o.disabled ? c.textMuted : selected ? c.text : c.textSoft, fontWeight: selected ? "700" : "500" }]}>{o.label}</Text>
+            {o.badge ? (
+              <Text style={{ fontSize: 10, lineHeight: 13, fontWeight: "700", letterSpacing: 0.6, color: c.brand, textTransform: "uppercase" }}>{o.badge}</Text>
+            ) : null}
           </Pressable>
         );
       })}

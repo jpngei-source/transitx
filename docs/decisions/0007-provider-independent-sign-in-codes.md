@@ -29,7 +29,9 @@ Supabase decides to send. Owning the code closes both gaps.
 4. **The fallback never doubles the cost.** It is tried only if the first company did not accept
    the message and the failure is one another company could fix (network, 5xx, rate limit, no
    credit, bad key). A refused number is not retried elsewhere.
-5. **Cheap by default.** The app offers email first (free at our volumes); SMS is one short
+5. **Cheap by default.** At launch only email codes are switched on; the app shows SMS as "Coming
+   soon" (it asks `otp_channels()`), and an administrator switches SMS on from the admin site when the
+   SMS company is ready, with no app update. The app offers email first (free at our volumes); SMS is one short
    GSM-7 message, only to Kenyan mobile numbers (2547…, 2541…), which also blocks SMS-pumping fraud.
 6. **Limits in the database, before anything is sent.** Defaults: code lasts 5 minutes; 60 seconds
    before a new one; 5 per hour and 10 per day per destination; 20 per hour per network address;

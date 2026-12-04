@@ -59,7 +59,7 @@ npm test
 
 ## Sign-in codes (email and SMS)
 
-People sign up and sign in with a 6-digit code sent by email or SMS. TransitX makes, stores (as a hash) and checks the code itself, so no SMS or email company is built into sign-in. See [ADR 0007](docs/decisions/0007-provider-independent-sign-in-codes.md).
+People sign up and sign in with a 6-digit code sent by email or SMS. At launch only email is on; the app shows SMS as "Coming soon" until an administrator ticks "Codes by SMS" on the admin site. TransitX makes, stores (as a hash) and checks the code itself, so no SMS or email company is built into sign-in. See [ADR 0007](docs/decisions/0007-provider-independent-sign-in-codes.md).
 
 - `supabase/functions/otp-request`: checks the limits, sends the code through the company named in `otp_settings`, and tries the SMS fallback only if the first company did not take the message.
 - `supabase/functions/otp-verify`: checks the code (5 tries, 5-minute expiry, 30-minute lock) and returns a session for the account that owns that phone number or email, creating it on first sign-in.

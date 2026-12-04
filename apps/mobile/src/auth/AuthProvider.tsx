@@ -15,6 +15,15 @@ export class CodeError extends Error {
 
 export type CodeSent = { sentTo: string; expiresIn: number; resendIn: number };
 
+/** Which ways of receiving a code are switched on (set on the admin site). Email only until told otherwise. */
+export async function codeChannels(): Promise<Record<CodeChannel, boolean>> {
+  if (!supabase) return { email: true, sms: false };
+  const { data, error } = await supabase.rpc("otp_channels");
+  const row = (data as { email: boolean; sms: boolean }[] | null)?.[0];
+  if (error || !row) return { email: true, sms: false };
+  return { email: row.email, sms: row.sms };
+}
+
 export type Profile = {
   id: string;
   display_name: string;

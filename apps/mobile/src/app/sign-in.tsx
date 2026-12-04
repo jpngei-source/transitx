@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
 import { Button, Field, Notice, Screen, Segmented } from "../components/ui";
-import { CodeError, PLACEHOLDER_NAME, useAuth, type CodeChannel } from "../auth/AuthProvider";
+import { codeChannels, CodeError, PLACEHOLDER_NAME, useAuth, type CodeChannel } from "../auth/AuthProvider";
 import { useI18n } from "../i18n";
 import { isBackendConfigured } from "../lib/supabase";
 import { toKenyanE164 } from "../lib/phone";
@@ -31,6 +31,18 @@ export default function SignIn() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  // SMS shows as "Coming soon" until an administrator switches it on.
+  const [available, setAvailable] = useState<Record<CodeChannel, boolean>>({ email: true, sms: false });
+
+  useEffect(() => {
+    let active = true;
+    void codeChannels().then((a) => {
+      if (!active) return;
+      setAvailable(a);
+      if (!a.email && a.sms) setChannel("sms");
+    });
+    return () => { active = false; };
+  }, []);
 
   // Ticks once a second while the resend countdown runs.
   useEffect(() => {
@@ -128,8 +140,8 @@ export default function SignIn() {
               value={channel}
               onChange={(v) => { setChannel(v); setError(null); }}
               options={[
-                { value: "email", label: t.signIn.channels.email },
-                { value: "sms", label: t.signIn.channels.sms },
+                { value: "email", label: t.signIn.channels.email, disabled: !available.email, badge: available.email ? undefined : t.signIn.comingSoon },
+                { value: "sms", label: t.signIn.channels.sms, disabled: !available.sms, badge: available.sms ? undefined : t.signIn.comingSoon },
               ]}
             />
           </View>
@@ -196,10 +208,12 @@ export default function SignIn() {
             label={channel === "email" ? t.signIn.changeEmail : t.signIn.changeNumber}
             onPress={() => backToContact()}
           />
-          <LinkButton
-            label={channel === "email" ? t.signIn.useSms : t.signIn.useEmail}
-            onPress={() => backToContact(channel === "email" ? "sms" : "email")}
-          />
+          {available[channel === "email" ? "sms" : "email"] ? (
+            <LinkButton
+              label={channel === "email" ? t.signIn.useSms : t.signIn.useEmail}
+              onPress={() => backToContact(channel === "email" ? "sms" : "email")}
+            />
+          ) : null}
         </>
       ) : null}
 

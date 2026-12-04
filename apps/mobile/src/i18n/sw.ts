@@ -161,6 +161,7 @@ export const sw: Strings = {
     title: "Ingia au jisajili",
     howLabel: "Pokea nambari ya siri kwa",
     channels: { email: "Barua pepe", sms: "SMS" },
+    comingSoon: "Inakuja hivi karibuni",
     emailLabel: "Anwani ya barua pepe",
     emailPlaceholder: "wewe@mfano.com",
     emailHelp: "Tutakutumia nambari ya siri ya tarakimu 6 kwa barua pepe.",

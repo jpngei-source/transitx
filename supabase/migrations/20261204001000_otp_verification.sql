@@ -15,7 +15,7 @@ create table public.otp_settings (
   sms_primary             text not null default 'ping_africa',
   sms_fallback            text,
   email_provider          text not null default 'brevo',
-  sms_enabled             boolean not null default true,
+  sms_enabled             boolean not null default false,  -- email only at launch; switched on from the admin site
   email_enabled           boolean not null default true,
   code_ttl_seconds        int not null default 300 check (code_ttl_seconds between 60 and 900),
   resend_after_seconds    int not null default 60 check (resend_after_seconds between 30 and 600),
@@ -276,6 +276,15 @@ language sql stable security definer set search_path = public as $$
   group by d.channel, d.provider
   order by d.channel, d.provider
 $$;
+
+-- Which ways of receiving a code are switched on, so the app can show the others as coming soon.
+create or replace function public.otp_channels()
+returns table (email boolean, sms boolean)
+language sql stable security definer set search_path = public as $$
+  select s.email_enabled, s.sms_enabled from public.otp_settings s where s.id = 1
+$$;
+revoke execute on function public.otp_channels() from public;
+grant execute on function public.otp_channels() to anon, authenticated;
 
 -- Codes older than 30 days are deleted (they hold phone numbers and email addresses).
 create or replace function public.purge_old_otp() returns int

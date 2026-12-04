@@ -171,6 +171,7 @@ export const en = {
     title: "Sign in or sign up",
     howLabel: "Get your code by",
     channels: { email: "Email", sms: "SMS" },
+    comingSoon: "Coming soon",
     emailLabel: "Email address",
     emailPlaceholder: "you@example.com",
     emailHelp: "We'll email you a 6-digit code.",
