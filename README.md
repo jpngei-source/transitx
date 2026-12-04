@@ -26,6 +26,8 @@ The full implementation plan is in the project's TransitX Implementation Plan do
 
 **Admin website** (`apps/admin`, Next.js 16, static export): sign-in with email, password and an authenticator-app code; a verification queue with each submission's documents (shown through 10-minute signed links), approve with a validity date or reject with a reason; the append-only audit log; and, for the platform owner only, adding and removing administrators. Administrator powers only count in a two-factor session: the database ignores admin roles otherwise (`supabase/migrations/20261204000400_admin_requires_mfa.sql`), so a stolen password is not enough. Run it with `cd apps/admin && npm install && npm run dev` after copying `.env.example` to `.env.local`. `npm run build` produces a static site in `apps/admin/out` that can be hosted anywhere.
 
+**Ride sharing database** (`supabase/migrations/20261204000500_ride_sharing.sql`): vehicles, journeys with PostGIS routes, seat requests that the driver accepts or declines, and the matching engine behind search. Seats cannot be oversold, a driver or car cannot be on two journeys at once, requests are idempotent, and only drivers with valid identity and driver verification appear. Passengers pay the driver directly for now. See `docs/decisions/0004-ride-sharing-bookings-and-matching.md`.
+
 **Making yourself the platform owner** is a one-time step run in the Supabase dashboard's SQL Editor: `supabase/scripts/set-platform-owner.sql`. The app and admin site can never set or change the owner.
 
 
