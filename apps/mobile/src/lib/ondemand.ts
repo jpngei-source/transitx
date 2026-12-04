@@ -10,12 +10,6 @@ export type Quote = {
   night: boolean; drivers_nearby: number;
 };
 
-export const CLASS_ICONS: Record<VehicleClass, "car-outline" | "bicycle-outline" | "car-sport-outline"> = {
-  car: "car-outline",
-  motorbike: "bicycle-outline",
-  tuktuk: "car-sport-outline",
-};
-
 /** Whole minutes, at least one. */
 export const minutes = (seconds: number) => Math.max(1, Math.round(seconds / 60));
 

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { Button, Card, ChipGroup, EmptyState, Loading, Notice, Screen, SectionTitle } from "../../components/ui";
 import { PlacePicker } from "../../components/PlacePicker";
 import { useAuth } from "../../auth/AuthProvider";
@@ -11,7 +10,8 @@ import { supabase } from "../../lib/supabase";
 import { usePlaces } from "../../lib/places";
 import { currentPosition, watchPosition } from "../../lib/location";
 import { displayPlate, formatDistance, formatKenyaDateTime, formatMoney, type Place } from "../../lib/rides";
-import { CLASS_ICONS, minutes } from "../../lib/ondemand";
+import { minutes } from "../../lib/ondemand";
+import { CLASS_ART, VehicleArt } from "../../components/VehicleArt";
 import { inboxChanged } from "../../lib/inbox";
 import { radius, space, type, useColors } from "../../theme/tokens";
 
@@ -233,7 +233,7 @@ export default function DriveOnline() {
                 requests.map((r) => (
                   <Card key={r.ride_id} style={{ marginBottom: space.md }}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-                      <Ionicons name={CLASS_ICONS[r.vehicle_class]} size={22} color={c.brand} />
+                      <VehicleArt kind={CLASS_ART[r.vehicle_class]} width={48} />
                       <Text style={[type.subheading, { color: c.text, flex: 1 }]}>{formatMoney(r.fare_minor, r.currency)}</Text>
                       <Text style={[type.small, { color: c.success, fontWeight: "600" }]}>{t.ondemand.pickupAway(formatDistance(r.pickup_distance_m))}</Text>
                     </View>

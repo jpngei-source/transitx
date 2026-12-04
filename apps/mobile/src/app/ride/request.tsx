@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { Button, Field, Loading, Notice, Screen, SectionTitle } from "../../components/ui";
 import { PlacePicker } from "../../components/PlacePicker";
 import { useAuth } from "../../auth/AuthProvider";
@@ -11,7 +10,8 @@ import { supabase } from "../../lib/supabase";
 import { usePlaces } from "../../lib/places";
 import { currentPosition } from "../../lib/location";
 import { formatDistance, formatMoney, newRequestKey, type Place } from "../../lib/rides";
-import { CLASS_ICONS, minutes, type Quote } from "../../lib/ondemand";
+import { minutes, type Quote } from "../../lib/ondemand";
+import { CLASS_ART, VehicleArt } from "../../components/VehicleArt";
 import { radius, space, type, useColors } from "../../theme/tokens";
 
 // Request a taxi, boda boda or tuk-tuk now: where from, where to, then a fixed fare for each type.
@@ -115,11 +115,11 @@ export default function RequestRide() {
                 <Pressable key={q.vehicle_class} accessibilityRole="radio" accessibilityState={{ checked: selected }}
                   onPress={() => setChoice(q.vehicle_class)}
                   style={({ pressed }) => ({
-                    flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, borderRadius: radius.md,
+                    flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm, paddingHorizontal: space.md, borderRadius: radius.lg,
                     borderWidth: selected ? 2 : 1, borderColor: selected ? c.brand : c.border,
                     backgroundColor: selected ? c.brandSoft : c.surface, opacity: pressed ? 0.85 : 1,
                   })}>
-                  <Ionicons name={CLASS_ICONS[q.vehicle_class]} size={28} color={c.brand} />
+                  <VehicleArt kind={CLASS_ART[q.vehicle_class]} width={66} />
                   <View style={{ flex: 1 }}>
                     <Text style={[type.subheading, { color: c.text }]}>{t.ondemand.classes[q.vehicle_class]}</Text>
                     <Text style={[type.small, { color: c.textMuted }]}>{t.ondemand.classHints[q.vehicle_class]}</Text>

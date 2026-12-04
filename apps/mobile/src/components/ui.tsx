@@ -29,7 +29,7 @@ export function Screen({ title, children, scroll = true }: { title?: string; chi
 
 export function Card({ children, style }: { children: ReactNode; style?: object }) {
   const c = useColors();
-  return <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }, style]}>{children}</View>;
+  return <View style={[styles.card, styles.lift, { backgroundColor: c.surface, borderColor: c.border }, style]}>{children}</View>;
 }
 
 export function Button({
@@ -233,6 +233,7 @@ export function Loading() {
 const styles = StyleSheet.create({
   screen: { padding: space.lg, paddingBottom: space.xxl },
   card: { borderWidth: 1, borderRadius: radius.lg, padding: space.lg },
+  lift: { shadowColor: "#0F1729", shadowOpacity: 0.04, shadowRadius: 10, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   button: { minHeight: minTouch, borderRadius: radius.md, alignItems: "center", justifyContent: "center", paddingHorizontal: space.lg },
   input: { minHeight: minTouch, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.md },
   notice: { flexDirection: "row", gap: space.sm, padding: space.md, borderRadius: radius.md, marginBottom: space.lg, alignItems: "flex-start" },

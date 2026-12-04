@@ -3,6 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Button, Card, EmptyState, Loading, Notice, Row, SectionTitle } from "./ui";
+import { VehicleArt } from "./VehicleArt";
 import { useAuth } from "../auth/AuthProvider";
 import { useI18n } from "../i18n";
 import { isBackendConfigured, supabase } from "../lib/supabase";
@@ -125,9 +126,11 @@ export function DriveHome() {
     <>
       <Card style={state.online ? { borderColor: c.success, backgroundColor: c.successSoft } : undefined}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, marginBottom: space.sm }}>
-          <Ionicons name="flash-outline" size={22} color={state.online ? c.success : c.brand} />
-          <Text style={[type.heading, { color: c.text, flex: 1 }]}>{t.ondemand.drive}</Text>
-          {state.online ? <Text style={[type.caption, { color: c.success, fontWeight: "700" }]}>{t.ondemand.onlineNow}</Text> : null}
+          <View style={{ flex: 1 }}>
+            <Text style={[type.heading, { color: c.text }]}>{t.ondemand.drive}</Text>
+            {state.online ? <Text style={[type.caption, { color: c.success, fontWeight: "700", marginTop: 2 }]}>{`● ${t.ondemand.onlineNow}`}</Text> : null}
+          </View>
+          <VehicleArt kind="boda" width={72} />
         </View>
         <Text style={[type.small, { color: c.textSoft, marginBottom: space.md }]}>
           {state.onDemand ? t.ondemand.driveIntro : t.ondemand.needChecks}

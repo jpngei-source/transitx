@@ -28,9 +28,11 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: c.surface,
           borderTopColor: c.border,
+          borderTopWidth: 0,
+          shadowColor: "#0F1729", shadowOpacity: 0.06, shadowRadius: 12, shadowOffset: { width: 0, height: -2 }, elevation: 8,
           ...(Platform.OS === "web" ? { height: 64, paddingBottom: 8 } : null),
         },
-        tabBarLabelStyle: { fontSize: 12, fontWeight: "600" },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "700" },
       }}
     >
       <Tabs.Screen name="index" options={{ title: t.tabs.home, tabBarIcon: icon("home", "home-outline") }} />

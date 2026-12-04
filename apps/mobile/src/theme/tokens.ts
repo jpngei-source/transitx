@@ -79,7 +79,7 @@ export const darkColors: ThemeColors = {
 };
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
-export const radius = { sm: 8, md: 12, lg: 16, pill: 999 } as const;
+export const radius = { sm: 8, md: 12, lg: 16, xl: 22, pill: 999 } as const;
 
 export const type = {
   title: { fontSize: 26, fontWeight: "700" as const, letterSpacing: -0.3 },
@@ -96,3 +96,26 @@ export const minTouch = 48;
 export function useColors(): ThemeColors {
   return useColorScheme() === "dark" ? darkColors : lightColors;
 }
+
+export function useIsDark(): boolean {
+  return useColorScheme() === "dark";
+}
+
+/** A soft lift for cards that float on the page (search bar, service tiles). */
+export const shadow = {
+  shadowColor: "#0F1729",
+  shadowOpacity: 0.08,
+  shadowRadius: 14,
+  shadowOffset: { width: 0, height: 4 },
+  elevation: 3,
+} as const;
+
+/** Background tints for each way of travelling, light and dark. */
+export const tints = {
+  boda: { light: "#FFF0F3", dark: "#2B1820" },
+  tuktuk: { light: "#FFF8DB", dark: "#2B2614" },
+  taxi: { light: "#EAF1FF", dark: "#16223D" },
+  share: { light: "#E6FAF6", dark: "#12302B" },
+  bus: { light: "#F2EEFF", dark: "#221B3A" },
+  cargo: { light: "#FFF1E6", dark: "#33200F" },
+} as const;
