@@ -4,8 +4,12 @@ export type NoticeData = {
   pickup?: string; dropoff?: string; origin?: string; destination?: string; seats?: number; reason?: string | null;
   passengers?: number; name?: string; phone?: string | null; role?: "driver" | "passenger" | null;
   vehicle_class?: VehicleClass; fare_minor?: number; currency?: string; vehicle?: string | null; plate?: string | null;
+  amount_minor?: number; balance_minor?: number; receipt?: string | null;
 };
 export type VehicleClass = "car" | "motorbike" | "tuktuk";
+
+/** KSh 1,250 from 125000 cents, for notices. */
+const ksh = (minor?: number) => `KSh ${Math.round((minor ?? 0) / 100).toLocaleString("en-KE")}`;
 
 /** What the safety screens put in a text message. */
 export type TripText = { route: string; when: string; driver: string; car: string; link: string | null };
@@ -141,6 +145,8 @@ export const en = {
       ride_completed: (d: NoticeData) => `You've arrived at ${d.dropoff}. How was the ride with ${d.driver_name}?`,
       ride_cancelled_by_passenger: (d: NoticeData) => `${d.passenger_name} cancelled the ride from ${d.pickup}.${d.reason ? ` “${d.reason}”` : ""}`,
       ride_driver_cancelled: (d: NoticeData) => `${d.driver_name} couldn't make it. We're finding you another driver.`,
+      wallet_credited: (d: NoticeData) => `${ksh(d.amount_minor)} added to your wallet${d.receipt ? ` (M-Pesa ${d.receipt})` : ""}. Balance ${ksh(d.balance_minor)}.`,
+      fee_refunded: (d: NoticeData) => `The other person cancelled, so your ${ksh(d.amount_minor)} Sojona fee is back in your wallet.`,
       sos_raised: (d: NoticeData) =>
         `SOS from ${d.name}${d.role ? `, ${d.role === "driver" ? "the driver" : "a passenger"}` : ""}${d.phone ? ` (0${d.phone.slice(3)})` : ""}. Call them now.`,
     },
@@ -167,6 +173,8 @@ export const en = {
     verificationHint: "Raise your trust badge and unlock services",
     contacts: "Emergency contacts",
     contactsHint: "People to text if something goes wrong on a trip",
+    wallet: "Wallet",
+    walletHint: (balance: string) => `Balance ${balance} · top up with M-Pesa`,
     language: "Language",
     mode: "App mode",
     signOut: "Sign out",
@@ -501,6 +509,43 @@ export const en = {
     thanks: "Thanks for rating your trip.",
     rating: (avg: string, count: number) => `★ ${avg} (${count})`,
     newMember: "New on Sojona",
+  },
+  wallet: {
+    title: "Wallet",
+    balance: "Wallet balance",
+    what: "Your wallet pays the small Sojona fee when you link up with a driver or passenger. You pay the fare itself to the driver, in cash or M-Pesa.",
+    freePeriod: "Sojona is free for now: no fees are being charged. You can still top up for later.",
+    topUp: "Top up",
+    amount: "Amount",
+    otherAmount: "Other amount (KSh)",
+    amountRange: (min: number, max: number) => `From KSh ${min} to KSh ${max.toLocaleString("en-KE")} per top-up.`,
+    mpesaNumber: "M-Pesa number",
+    badPhone: "Enter a Safaricom number, like 0712 345 678.",
+    payWithMpesa: (amount: string) => `Pay ${amount} with M-Pesa`,
+    checkPhone: (amount: string) => `Check your phone and enter your M-Pesa PIN to pay ${amount}. Your balance updates as soon as M-Pesa confirms.`,
+    credited: "Top-up received. Your balance is updated.",
+    notPaid: "The payment didn't go through, so nothing was taken. You can try again.",
+    stillWaiting: "M-Pesa hasn't confirmed yet. If you paid, your balance will update shortly; you'll also get an SMS from M-Pesa.",
+    feesTitle: "Sojona fee per link-up",
+    services: { car: "Taxi", motorbike: "Boda boda", tuktuk: "Tuk-tuk", ride_share: "Shared ride (per booking)", cargo: "Cargo", matatu: "Matatu & bus" },
+    feeRules: "Each side pays this once, when the driver accepts. If the other person cancels afterwards, your fee comes back automatically. If you cancel, it doesn't. Searching, chatting and asking are always free.",
+    history: "History",
+    noHistory: "No activity yet",
+    noHistoryHint: "Top-ups, fees and refunds will show here with a reference.",
+    kinds: { topup: "Top-up", connection_fee: "Sojona fee", fee_refund: "Fee returned", adjustment: "Correction" },
+    after: (balance: string) => `balance ${balance}`,
+    noWithdrawals: "Wallet credit is for Sojona fees only. It can't be withdrawn or sent to someone else.",
+    ownShort: (fee: string) => `Top up your wallet to accept. The Sojona fee is ${fee}.`,
+    otherShort: (fee: string) => `The passenger's wallet can't cover their ${fee} fee. You can pay both fees to take this ride.`,
+    payBoth: (total: string) => `Pay both fees (${total}) and accept`,
+    openWallet: "Top up wallet",
+    feeOnAccept: (fee: string) => `Sojona fee ${fee} when accepted`,
+    passengerShort: "Passenger can't cover their fee",
+    lowBalance: (fee: string) => `Your wallet is below the ${fee} Sojona fee. You can still ask; the driver may choose to cover it, or top up now.`,
+    bookingPayBoth: "If the driver's wallet is short, I'll pay both fees",
+    bookingPayBothHint: (total: string) => `Up to ${total} from your wallet, only if needed.`,
+    feeCharged: (fee: string) => `Sojona fee paid: ${fee}`,
+    feeRefunded: (fee: string) => `Sojona fee returned: ${fee}`,
   },
   common: {
     loading: "Loading…",

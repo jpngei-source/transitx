@@ -11,7 +11,7 @@
 // at most MAX_PER_RUN per call, spaced out to stay under Daraja's rate limit.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { darajaFromEnv } from "../_shared/payments/config.ts";
+import { darajaEnvironment, darajaFromEnv } from "../_shared/payments/config.ts";
 import { settleConfirmed } from "../_shared/payments/settle.ts";
 
 const MIN_AGE_MS = 20_000;
@@ -38,6 +38,7 @@ Deno.serve(async (req) => {
     .select("id, amount, provider_ref")
     .eq("user_id", auth.user.id)
     .eq("provider", "mpesa-daraja")
+    .eq("environment", darajaEnvironment())
     .eq("status", "pending")
     .not("provider_ref", "is", null)
     .lt("created_at", cutoff)

@@ -31,6 +31,8 @@ const ICONS: Record<Kind, keyof typeof Ionicons.glyphMap> = {
   ride_completed: "star-outline",
   ride_cancelled_by_passenger: "remove-circle-outline",
   ride_driver_cancelled: "refresh-circle-outline",
+  wallet_credited: "wallet-outline",
+  fee_refunded: "arrow-undo-outline",
 };
 
 // Booking and ride updates and new messages, newest first. Tapping one opens what it is about.
@@ -63,7 +65,9 @@ export default function Inbox() {
 
   const open = (n: Notification) => {
     if (!n.read_at) void markRead([n.id]);
-    if (n.kind === "ride_requested") {
+    if (n.kind === "wallet_credited" || n.kind === "fee_refunded") {
+      router.push("/wallet");
+    } else if (n.kind === "ride_requested") {
       router.push("/drive/online");
     } else if (n.kind === "ride_completed" && n.ride_id) {
       router.push({ pathname: "/rate/[booking]", params: { booking: n.ride_id, ride: "1", name: n.data.driver_name ?? "" } });

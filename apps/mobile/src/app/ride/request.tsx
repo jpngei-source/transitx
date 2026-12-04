@@ -11,6 +11,7 @@ import { usePlaces } from "../../lib/places";
 import { currentPosition } from "../../lib/location";
 import { formatDistance, formatMoney, newRequestKey, type Place } from "../../lib/rides";
 import { minutes, type Quote } from "../../lib/ondemand";
+import { useWallet } from "../../lib/wallet";
 import { CLASS_ART, VehicleArt } from "../../components/VehicleArt";
 import { radius, space, type, useColors } from "../../theme/tokens";
 
@@ -19,6 +20,7 @@ export default function RequestRide() {
   const c = useColors();
   const { t } = useI18n();
   const { session } = useAuth();
+  const { wallet } = useWallet(session?.user.id ?? null);
   const params = useLocalSearchParams<{ from?: string; to?: string; class?: VehicleClass }>();
   const { places } = usePlaces();
   const [from, setFrom] = useState<Place | null>(null);
@@ -141,6 +143,19 @@ export default function RequestRide() {
                 {`${formatDistance(chosen.distance_m)} · ${t.ondemand.payNote}${chosen.night ? ` ${t.ondemand.nightNote}` : ""}`}
               </Text>
               {chosen.drivers_nearby === 0 ? <Notice>{t.ondemand.noneNearby}</Notice> : null}
+              {wallet?.fees_enabled && (wallet.fees[chosen.vehicle_class] ?? 0) > 0 ? (
+                <>
+                  <Text style={[type.small, { color: c.textMuted, marginBottom: space.sm }]}>
+                    {t.wallet.feeOnAccept(formatMoney(wallet.fees[chosen.vehicle_class], chosen.currency))}
+                  </Text>
+                  {wallet.balance_minor < wallet.fees[chosen.vehicle_class] ? (
+                    <View style={{ marginBottom: space.md }}>
+                      <Notice tone="warning">{t.wallet.lowBalance(formatMoney(wallet.fees[chosen.vehicle_class], chosen.currency))}</Notice>
+                      <Button variant="secondary" label={t.wallet.openWallet} onPress={() => router.push("/wallet")} />
+                    </View>
+                  ) : null}
+                </>
+              ) : null}
             </>
           ) : null}
         </>

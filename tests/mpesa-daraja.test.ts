@@ -305,3 +305,38 @@ test("server settings choose paybill or till", async () => {
     g.Deno = saved;
   }
 });
+
+test("live keys are kept apart from sandbox keys, and callback tokens can be rotated", async () => {
+  const { darajaFromEnv, darajaPayee, callbackTokens } = await import("../supabase/functions/_shared/payments/config.ts");
+  const g = globalThis as unknown as { Deno?: { env: { get(k: string): string | undefined } } };
+  const saved = g.Deno;
+  const use = (env: Record<string, string>) => { g.Deno = { env: { get: (k) => env[k] } }; };
+  const sandbox = {
+    MPESA_CALLBACK_BASE_URL: "https://example.supabase.co/functions/v1/mpesa-callback",
+    MPESA_CONSUMER_KEY: "sandbox-key", MPESA_CONSUMER_SECRET: "sandbox-secret", MPESA_SHORTCODE: "174379",
+    MPESA_PASSKEY: "sandbox-passkey", MPESA_CALLBACK_TOKEN: "old-token-0123456789abcdef",
+  };
+  try {
+    use(sandbox);
+    assert.doesNotThrow(() => darajaFromEnv());
+    assert.deepEqual(callbackTokens(), { current: "old-token-0123456789abcdef", accepted: ["old-token-0123456789abcdef"] });
+
+    // Switching to production without the live keys fails loudly instead of using sandbox keys.
+    use({ ...sandbox, MPESA_ENV: "production" });
+    assert.throws(() => darajaFromEnv(), /MPESA_PROD_CONSUMER_KEY is not set/);
+
+    use({ ...sandbox, MPESA_ENV: "production", MPESA_PROD_CONSUMER_KEY: "live-key", MPESA_PROD_CONSUMER_SECRET: "live-secret",
+      MPESA_PROD_SHORTCODE: "1516350", MPESA_PROD_PASSKEY: "live-passkey", MPESA_PROD_TILL_NUMBER: "1480838",
+      MPESA_TILL_NUMBER: "999999", MPESA_CALLBACK_TOKEN_NEXT: "new-token-fedcba9876543210" });
+    assert.doesNotThrow(() => darajaFromEnv());
+    assert.equal(darajaPayee().receiver, "1480838", "the live till, not the sandbox one");
+    assert.deepEqual(callbackTokens(), {
+      current: "new-token-fedcba9876543210", accepted: ["new-token-fedcba9876543210", "old-token-0123456789abcdef"],
+    }, "new payments use the new token; the old one still works for payments in flight");
+
+    use({ ...sandbox, MPESA_CALLBACK_TOKEN: "short" });
+    assert.throws(() => callbackTokens(), /not set/, "a token too short to be secret is refused");
+  } finally {
+    g.Deno = saved;
+  }
+});

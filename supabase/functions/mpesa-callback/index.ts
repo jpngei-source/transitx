@@ -9,7 +9,7 @@
 //   4. updates only payments that are still pending (replays change nothing).
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { darajaFromEnv } from "../_shared/payments/config.ts";
+import { callbackTokens, darajaEnvironment, darajaFromEnv } from "../_shared/payments/config.ts";
 import { settleConfirmed } from "../_shared/payments/settle.ts";
 
 // Safaricom only needs an acknowledgement; it does not act on our result.
@@ -28,9 +28,14 @@ function tokenMatches(given: string, expected: string): boolean {
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
-  const expected = Deno.env.get("MPESA_CALLBACK_TOKEN") ?? "";
   const given = new URL(req.url).pathname.split("/").filter(Boolean).at(-1) ?? "";
-  if (!expected || !tokenMatches(given, expected)) return new Response("Not found", { status: 404 });
+  let accepted: string[];
+  try {
+    accepted = callbackTokens().accepted;
+  } catch {
+    return new Response("Not found", { status: 404 });
+  }
+  if (!accepted.some((t) => tokenMatches(given, t))) return new Response("Not found", { status: 404 });
 
   const provider = darajaFromEnv();
   let claimed;
@@ -46,6 +51,7 @@ Deno.serve(async (req) => {
     .from("payment_intents")
     .select("id, amount, status")
     .eq("provider_ref", claimed.providerRef)
+    .eq("environment", darajaEnvironment())
     .maybeSingle();
   if (!intent || intent.status !== "pending") return ack();
 
