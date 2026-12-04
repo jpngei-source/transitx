@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { supabase } from "./supabase";
+import { supabase, uniqueTopic } from "./supabase";
 
 // Screens that mark things read call inboxChanged(), so the tab badge updates at once.
 const listeners = new Set<() => void>();
@@ -27,7 +27,7 @@ export function useUnreadCount(userId: string | null): number {
     const timer = setInterval(() => void refresh(), 60_000);
     listeners.add(refresh);
     const channel = client
-      .channel(`inbox-${userId}`)
+      .channel(uniqueTopic(`inbox-${userId}`))
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${userId}` },
         () => void refresh())
       .subscribe();
