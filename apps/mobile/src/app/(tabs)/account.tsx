@@ -47,6 +47,14 @@ export default function Account() {
           onPress={() => router.push("/verification")}
         />
       ) : null}
+      {session ? (
+        <Row
+          icon="alert-circle-outline"
+          label={t.account.contacts}
+          hint={t.account.contactsHint}
+          onPress={() => router.push("/safety/contacts")}
+        />
+      ) : null}
 
       <View style={{ marginTop: space.lg, gap: space.sm }}>
         <Text style={[type.small, { color: c.textSoft, fontWeight: "600" }]}>{t.account.mode}</Text>

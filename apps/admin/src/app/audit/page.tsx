@@ -13,6 +13,8 @@ const ACTION_LABELS: Record<string, string> = {
   "admin.role_set": "Set an administrator role",
   "admin.removed": "Removed an administrator",
   "owner.set": "Platform owner set",
+  "sos.raised": "SOS alert raised",
+  "sos.resolved": "SOS alert closed",
 };
 
 // The audit log is append-only in the database: nobody, including the owner, can edit or delete it.

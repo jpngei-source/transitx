@@ -28,6 +28,10 @@ function RootStack() {
       <Stack.Screen name="travel/results" options={{ title: t.travel.resultsTitle }} />
       <Stack.Screen name="travel/ride/[id]" options={{ title: t.travel.detailsTitle }} />
       <Stack.Screen name="chat/[booking]" options={{ title: t.chat.title }} />
+      <Stack.Screen name="safety/[journey]" options={{ title: t.safety.title }} />
+      <Stack.Screen name="safety/contacts" options={{ title: t.safety.contactsTitle }} />
+      <Stack.Screen name="rate/[booking]" options={{ title: t.safety.rateTitle }} />
+      <Stack.Screen name="trip/[token]" options={{ title: t.safety.sharedTitle }} />
     </Stack>
   );
 }

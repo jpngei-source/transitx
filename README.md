@@ -34,6 +34,8 @@ The full implementation plan is in the project's TransitX Implementation Plan do
 
 **Inbox and chat** (`supabase/migrations/20261204000700_inbox_and_chat.sql`, Inbox tab, `apps/mobile/src/app/chat`): the database writes a notification whenever a booking is requested, answered, expires or is cancelled, and when a message arrives; the app shows them in the reader's language with an unread count on the Inbox tab. Each booking has a chat that only its passenger and driver can read, open while the booking is live, with new messages arriving through Supabase Realtime. Phone push notifications come later.
 
+**Trip safety** (`supabase/migrations/20261204000800_trip_safety.sql`, `apps/mobile/src/app/safety`, `rate`, `trip`, admin "Safety alerts"): the driver starts a journey (from an hour before departure) and ends it. Anyone on a live trip can share it as a private link showing route, times, driver, car and plate but no phone numbers; the link expires 12 hours after the planned arrival and can be turned off. The SOS screen calls 999 or 112 and texts the person's emergency contacts (up to three) from their own phone, and every SOS press alerts the safety team in the admin site, where alerts are called back and closed with a note (both audited). After a trip each side rates the other once within 14 days; averages appear only after three ratings. Not yet: live GPS location in SOS alerts and shared links (needs `expo-location`), and a hosted web address for shared links (`EXPO_PUBLIC_WEB_URL`); until then a share sends the trip details as text.
+
 **Making yourself the platform owner** is a one-time step run in the Supabase dashboard's SQL Editor: `supabase/scripts/set-platform-owner.sql`. The app and admin site can never set or change the owner.
 
 
