@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
-import { Text, View } from "react-native";
-import { Button, Card, Loading, Notice, Screen } from "../components/ui";
-import { useAuth } from "../auth/AuthProvider";
-import { useI18n } from "../i18n";
-import type { Strings } from "../i18n/en";
-import { supabase } from "../lib/supabase";
-import { space, type, useColors } from "../theme/tokens";
+import { useCallback, useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Button, Card, Loading, Notice, Screen } from "../../components/ui";
+import { useAuth } from "../../auth/AuthProvider";
+import { useI18n } from "../../i18n";
+import type { Strings } from "../../i18n/en";
+import { supabase } from "../../lib/supabase";
+import { space, type, useColors } from "../../theme/tokens";
 
 type Capability = keyof Strings["verification"]["capabilities"];
 type Status = "draft" | "pending" | "approved" | "rejected" | "expired";
@@ -63,9 +65,12 @@ export default function Verification() {
     setSubmissions(sub.data as Submission[]);
   }, [session]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  // Reload whenever the screen comes back into view, so statuses update after a submission.
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   if (!session) return <Screen><Notice>{t.common.signInRequired}</Notice></Screen>;
   if (failed) {
@@ -83,17 +88,25 @@ export default function Verification() {
   return (
     <Screen>
       <Text style={[type.body, { color: c.textSoft, marginBottom: space.lg }]}>{t.verification.intro}</Text>
-      <Notice>{t.verification.uploadSoon}</Notice>
+      <Notice>{t.verification.privacy}</Notice>
       {ORDER.map((cap) => {
         const docs = requirements.filter((r) => r.capability === cap);
         if (docs.length === 0) return null;
         const latest = submissions.find((s) => s.capability === cap);
         const tone = latest?.status === "approved" ? c.success : latest?.status === "rejected" ? c.danger : c.textMuted;
         return (
-          <Card key={cap} style={{ marginBottom: space.md }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: space.sm }}>
+          <Pressable
+            key={cap}
+            accessibilityRole="button"
+            accessibilityLabel={`${t.verification.capabilities[cap]}, ${statusLabel(latest?.status)}`}
+            onPress={() => router.push({ pathname: "/verification/[capability]", params: { capability: cap } })}
+            style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1, marginBottom: space.md })}
+          >
+          <Card>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: space.sm, marginBottom: space.sm }}>
               <Text style={[type.subheading, { color: c.text, flex: 1 }]}>{t.verification.capabilities[cap]}</Text>
               <Text style={[type.caption, { color: tone }]}>{statusLabel(latest?.status)}</Text>
+              <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
             </View>
             {latest?.status === "rejected" && latest.rejection_reason ? (
               <Notice tone="danger">{`${t.verification.reason}: ${latest.rejection_reason}`}</Notice>
@@ -108,6 +121,7 @@ export default function Verification() {
               </View>
             ))}
           </Card>
+          </Pressable>
         );
       })}
     </Screen>

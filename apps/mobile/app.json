@@ -23,7 +23,15 @@
     },
     "scheme": "transitx",
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "TransitX uses the camera so you can photograph your verification documents.",
+          "photosPermission": "TransitX lets you choose photos of your verification documents."
+        }
+      ],
+      "expo-document-picker"
     ],
     "experiments": {
       "typedRoutes": false
