@@ -57,9 +57,16 @@ npm install
 npm test
 ```
 
-## Phone sign-in during development
+## Phone sign-in codes (SMS)
 
-There is no SMS provider yet. `supabase/migrations/20261204000100_dev_send_sms_hook.sql` adds a Send SMS auth hook that sends nothing, so Phone sign-in can be switched on and tested with a Supabase test phone number (Authentication > Sign In / Providers > Phone > Test Phone Numbers and OTPs), whose fixed code needs no SMS. Real numbers receive no code while this hook is enabled. Before launch: connect a real SMS provider, disable the hook, remove the test numbers and drop the function.
+Sign-in codes are sent by `supabase/functions/send-sms`, a Supabase Auth "Send SMS" HTTP hook that delivers them through Africa's Talking. It checks the hook's signature (Standard Webhooks), sends the code to the number in +254 form and never logs the code. Setup:
+
+1. Create an Africa's Talking account and app, top up SMS credit, and (optionally) register a sender ID such as `TRANSITX`.
+2. `supabase functions deploy send-sms --no-verify-jwt`.
+3. Dashboard: Authentication > Auth Hooks > Send SMS > HTTPS, URL `https://<project-ref>.supabase.co/functions/v1/send-sms`; generate the secret.
+4. Set the secrets `SEND_SMS_HOOK_SECRET`, `AT_USERNAME`, `AT_API_KEY` and optionally `AT_SENDER_ID` (see `.env.example`).
+
+Until then, `supabase/migrations/20261204000100_dev_send_sms_hook.sql` provides a hook that sends nothing, for use with Supabase test phone numbers only. Before launch: remove the test numbers and drop `public.dev_send_sms_noop`.
 
 ## Secrets
 
