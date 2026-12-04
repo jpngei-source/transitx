@@ -220,6 +220,7 @@ function Shell({ admin, onSignOut, children }: { admin: Admin; onSignOut: () => 
           {canReview ? <Link href="/">Verification queue</Link> : null}
           <Link href="/safety/">Safety alerts</Link>
           <Link href="/fares/">Fares</Link>
+          <Link href="/sign-in-codes/">Sign-in codes</Link>
           {canAudit ? <Link href="/audit/">Audit log</Link> : null}
           {isOwner ? <Link href="/admins/">Administrators</Link> : null}
         </nav>

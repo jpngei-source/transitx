@@ -57,16 +57,27 @@ npm install
 npm test
 ```
 
-## Phone sign-in codes (SMS)
+## Sign-in codes (email and SMS)
 
-Sign-in codes are sent by `supabase/functions/send-sms`, a Supabase Auth "Send SMS" HTTP hook that delivers them through Africa's Talking. It checks the hook's signature (Standard Webhooks), sends the code to the number in +254 form and never logs the code. Setup:
+People sign up and sign in with a 6-digit code sent by email or SMS. At launch only email is on; the app shows SMS as "Coming soon" until an administrator ticks "Codes by SMS" on the admin site. TransitX makes, stores (as a hash) and checks the code itself, so no SMS or email company is built into sign-in. See [ADR 0007](docs/decisions/0007-provider-independent-sign-in-codes.md).
 
-1. Create an Africa's Talking account and app, top up SMS credit, and (optionally) register a sender ID such as `TRANSITX`.
-2. `supabase functions deploy send-sms --no-verify-jwt`.
-3. Dashboard: Authentication > Auth Hooks > Send SMS > HTTPS, URL `https://<project-ref>.supabase.co/functions/v1/send-sms`; generate the secret.
-4. Set the secrets `SEND_SMS_HOOK_SECRET`, `AT_USERNAME`, `AT_API_KEY` and optionally `AT_SENDER_ID` (see `.env.example`).
+- `supabase/functions/otp-request`: checks the limits, sends the code through the company named in `otp_settings`, and tries the SMS fallback only if the first company did not take the message.
+- `supabase/functions/otp-verify`: checks the code (5 tries, 5-minute expiry, 30-minute lock) and returns a session for the account that owns that phone number or email, creating it on first sign-in.
+- `supabase/functions/otp-webhook`: Ping Africa delivery reports (signed), shown on the admin site.
+- `supabase/functions/_shared/otp/providers.ts`: one adapter per company (Ping Africa, Africa's Talking, any JSON HTTP API, Brevo, Resend). Adding a company means adding one adapter.
+- Admin site, **Sign-in codes** page: choose the SMS company, fallback and email company, switch channels on or off, set limits, and see sends, failures and deliveries. Owner and administrators only; every change is audited.
 
-Until then, `supabase/migrations/20261204000100_dev_send_sms_hook.sql` provides a hook that sends nothing, for use with Supabase test phone numbers only. Before launch: remove the test numbers and drop `public.dev_send_sms_noop`.
+Setup (the owner creates the accounts and enters every key):
+
+1. Create a Ping Africa account, top up, and copy the API token. Optionally create a Brevo account (email) and verify the sender address, and an Africa's Talking account as the SMS fallback.
+2. Set the secrets listed in `.env.example` under "Sign-in codes" with `supabase secrets set` (at least `OTP_HASH_SECRET`, the SMS company's key, and the email company's key and `OTP_EMAIL_FROM`).
+3. `supabase db push`, then deploy with JWT checks off (the app calls them before anyone is signed in):
+   `supabase functions deploy otp-request --no-verify-jwt`, the same for `otp-verify` and `otp-webhook`.
+4. In Ping Africa, register the webhook `https://<project-ref>.supabase.co/functions/v1/otp-webhook?provider=ping_africa` for `sms.sent`, `sms.delivered` and `sms.failed`, and save its secret as `PING_AFRICA_WEBHOOK_SECRET`.
+5. Supabase dashboard, Authentication > Rate Limits: raise "Sign-ups and sign-ins" (all sign-ins now come from the function's address; TransitX applies its own per-person and per-address limits first). Keep the phone and email providers enabled.
+6. On the admin site, Sign-in codes: confirm Ping Africa and the email company, then send yourself a code by each channel.
+
+The Send SMS auth hook stays on the no-op (`public.dev_send_sms_noop`), so Supabase's own `/otp` endpoint never sends an SMS that TransitX did not decide to send. For testing before any company is set up: set `OTP_ALLOW_LOG_PROVIDER=true`, choose "Development only" on the admin page, and read the code in the function's log. Turn both off before launch.
 
 ## Secrets
 
