@@ -20,6 +20,7 @@ type BookingRow = {
   id: string; status: BookingStatus; seats: number; pickup_name: string; dropoff_name: string; pickup_eta: string;
   total_minor: number; currency: string; journey: { id: string; status: JourneyStatus } | null;
 };
+type ToRate = { booking_id: string; my_role: "passenger" | "driver"; other_name: string; origin_name: string; destination_name: string };
 type JourneyRow = {
   id: string; origin_name: string; destination_name: string; departs_at: string; arrives_at: string; status: JourneyStatus;
   seats_total: number; seats_booked: number;
@@ -31,20 +32,23 @@ export default function Trips() {
   const { t, language } = useI18n();
   const { session } = useAuth();
   const [items, setItems] = useState<Item[] | null>(null);
+  const [toRate, setToRate] = useState<ToRate[]>([]);
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
     if (!supabase || !session) return;
     setFailed(false);
     const uid = session.user.id;
-    const [b, j] = await Promise.all([
+    const [b, j, r] = await Promise.all([
       supabase.from("bookings")
         .select("id, status, seats, pickup_name, dropoff_name, pickup_eta, total_minor, currency, journey:journeys(id, status)")
         .eq("passenger_id", uid).order("pickup_eta", { ascending: false }).limit(50),
       supabase.from("journeys")
         .select("id, origin_name, destination_name, departs_at, arrives_at, status, seats_total, seats_booked")
         .eq("driver_id", uid).order("departs_at", { ascending: false }).limit(50),
+      supabase.rpc("trips_to_rate"),
     ]);
+    setToRate((r.data as ToRate[] | null) ?? []);
     if (b.error || j.error) return setFailed(true);
     const now = Date.now();
     const bookings: Item[] = (b.data as unknown as BookingRow[]).map((r) => ({
@@ -118,6 +122,23 @@ export default function Trips() {
         </>
       ) : (
         <>
+          {toRate.length ? <SectionTitle>{t.trips.toRate}</SectionTitle> : null}
+          {toRate.map((r) => (
+            <Pressable key={`rate-${r.booking_id}`} accessibilityRole="button"
+              onPress={() => router.push({ pathname: "/rate/[booking]", params: { booking: r.booking_id, name: r.other_name } })}
+              style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1, marginBottom: space.md })}>
+              <Card>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
+                  <Ionicons name="star-outline" size={22} color={c.warning} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[type.subheading, { color: c.text }]}>{t.trips.rateWith(r.other_name)}</Text>
+                    <Text style={[type.small, { color: c.textSoft, marginTop: space.xs }]}>{`${r.origin_name} → ${r.destination_name}`}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={c.textMuted} />
+                </View>
+              </Card>
+            </Pressable>
+          ))}
           {upcoming.length ? <SectionTitle>{t.trips.upcoming}</SectionTitle> : null}
           {upcoming.map(row)}
           {past.length ? <SectionTitle>{t.trips.past}</SectionTitle> : null}

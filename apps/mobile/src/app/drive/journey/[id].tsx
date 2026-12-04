@@ -59,6 +59,27 @@ export default function DriverJourney() {
     await load();
   };
 
+  const runJourney = async (fn: "start_journey" | "complete_journey") => {
+    setBusy(fn);
+    setFailure(null);
+    const { error } = await supabase!.rpc(fn, { p_journey: id });
+    setBusy(null);
+    if (error) setFailure(error.message || t.common.error);
+    await load();
+  };
+
+  const endJourney = () => {
+    if (Platform.OS === "web") {
+      // eslint-disable-next-line no-alert
+      if (globalThis.confirm?.(`${t.safety.endConfirmTitle}\n${t.safety.endConfirmBody}`)) void runJourney("complete_journey");
+      return;
+    }
+    Alert.alert(t.safety.endConfirmTitle, t.safety.endConfirmBody, [
+      { text: t.safety.keepGoing, style: "cancel" },
+      { text: t.safety.endJourney, onPress: () => void runJourney("complete_journey") },
+    ]);
+  };
+
   const cancelJourney = () => {
     const run = async () => {
       setBusy("journey");
@@ -115,8 +136,27 @@ export default function DriverJourney() {
       ) : null}
       {failure ? <View style={{ marginTop: space.md }}><Notice tone="danger">{failure}</Notice></View> : null}
 
-      <SectionTitle>{t.drive.requests}</SectionTitle>
-      {waiting.length === 0 ? (
+      {journey.status === "scheduled" && Date.parse(journey.departs_at) - Date.now() <= 3_600_000 ? (
+        <View style={{ marginTop: space.lg }}>
+          <Text style={[type.small, { color: c.textMuted, marginBottom: space.sm }]}>{t.safety.startHint}</Text>
+          <Button label={t.safety.startJourney} loading={busy === "start_journey"} disabled={busy !== null}
+            onPress={() => void runJourney("start_journey")} />
+        </View>
+      ) : null}
+      {journey.status === "in_progress" ? (
+        <View style={{ marginTop: space.lg }}>
+          <Button label={t.safety.endJourney} loading={busy === "complete_journey"} disabled={busy !== null} onPress={endJourney} />
+        </View>
+      ) : null}
+      {journey.status === "scheduled" || journey.status === "in_progress" ? (
+        <View style={{ marginTop: space.sm }}>
+          <Button variant="secondary" label={t.safety.open}
+            onPress={() => router.push({ pathname: "/safety/[journey]", params: { journey: journey.journey_id } })} />
+        </View>
+      ) : null}
+
+      {journey.status === "scheduled" || waiting.length ? <SectionTitle>{t.drive.requests}</SectionTitle> : null}
+      {journey.status !== "scheduled" && waiting.length === 0 ? null : waiting.length === 0 ? (
         <Text style={[type.small, { color: c.textMuted }]}>{t.drive.noRequests}</Text>
       ) : (
         waiting.map((p) => (

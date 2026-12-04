@@ -13,11 +13,12 @@ import { space, type, useColors } from "../../../theme/tokens";
 
 type BookingStatus = keyof Strings["travel"]["statuses"];
 type Details = {
-  journey_id: string; status: "scheduled" | "in_progress" | "completed" | "cancelled"; driver_name: string; driver_badge: TrustBadge;
+  journey_id: string; driver_id: string; status: "scheduled" | "in_progress" | "completed" | "cancelled"; driver_name: string; driver_badge: TrustBadge;
   driver_phone: string | null; vehicle: string; plate: string | null; origin_name: string; destination_name: string;
   departs_at: string; arrives_at: string; seats_left: number; price_per_seat_minor: number; currency: string;
   notes: string | null; confidence: string; my_booking_id: string | null; my_booking_status: BookingStatus | null;
 };
+type Rating = { average: string | null; ratings: number };
 type Booking = { id: string; seats: number; pickup_name: string; dropoff_name: string; pickup_eta: string; dropoff_eta: string; total_minor: number; currency: string };
 
 // One ride, seen by a passenger: details, the seat request, then its status.
@@ -29,6 +30,7 @@ export default function Ride() {
   const { places } = usePlaces();
   const [ride, setRide] = useState<Details | null>(null);
   const [booking, setBooking] = useState<Booking | null>(null);
+  const [rating, setRating] = useState<Rating | null>(null);
   const [failed, setFailed] = useState(false);
   const [seats, setSeats] = useState(Number(params.seats) || 1);
   const [message, setMessage] = useState("");
@@ -45,6 +47,8 @@ export default function Ride() {
     const details = (d.data as Details[] | null)?.[0];
     if (d.error || !details) return setFailed(true);
     setRide(details);
+    void supabase.rpc("user_rating", { p_user: details.driver_id })
+      .then(({ data }) => setRating((data as Rating[] | null)?.[0] ?? null));
     if (details.my_booking_id) {
       const b = await supabase.from("bookings")
         .select("id, seats, pickup_name, dropoff_name, pickup_eta, dropoff_eta, total_minor, currency")
@@ -127,6 +131,11 @@ export default function Ride() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, marginTop: space.xs, flexWrap: "wrap" }}>
           <Text style={[type.subheading, { color: c.text }]}>{ride.driver_name}</Text>
           <TrustBadgeChip badge={ride.driver_badge} />
+          {rating ? (
+            <Text style={[type.small, { color: c.textSoft }]}>
+              {rating.average ? t.safety.rating(rating.average, rating.ratings) : t.safety.newMember}
+            </Text>
+          ) : null}
         </View>
         <Text style={[type.small, { color: c.textSoft, marginTop: space.sm }]}>
           {`${ride.vehicle}${ride.plate ? ` · ${t.travel.plate} ${displayPlate(ride.plate)}` : ""}`}
@@ -159,12 +168,15 @@ export default function Ride() {
           </Card>
           {live ? (
             <View style={{ marginTop: space.lg }}>
-              <View style={{ marginBottom: space.md }}>
+              <View style={{ marginBottom: space.md, gap: space.sm }}>
                 <Button variant="secondary" label={t.chat.messageDriver} onPress={() => router.push({ pathname: "/chat/[booking]", params: { booking: booking.id } })} />
+                <Button variant="secondary" label={t.safety.open} onPress={() => router.push({ pathname: "/safety/[journey]", params: { journey: ride.journey_id } })} />
               </View>
               <Notice>{t.travel.payNote(formatMoney(booking.total_minor, booking.currency))}</Notice>
               {failure ? <Notice tone="danger">{failure}</Notice> : null}
-              <Button variant="quiet" label={t.travel.cancelRequest} loading={busy} onPress={cancel} />
+              {ride.status === "scheduled" ? (
+                <Button variant="quiet" label={t.travel.cancelRequest} loading={busy} onPress={cancel} />
+              ) : null}
             </View>
           ) : null}
         </>

@@ -1,8 +1,12 @@
 /** What a notification carries, written by the database (see the inbox migration). */
 export type NoticeData = {
-  to?: "driver" | "passenger"; passenger_name?: string; driver_name?: string; sender_name?: string; preview?: string;
+  to?: "driver" | "passenger" | "admin"; passenger_name?: string; driver_name?: string; sender_name?: string; preview?: string;
   pickup?: string; dropoff?: string; origin?: string; destination?: string; seats?: number; reason?: string | null;
+  passengers?: number; name?: string; phone?: string | null; role?: "driver" | "passenger" | null;
 };
+
+/** What the safety screens put in a text message. */
+export type TripText = { route: string; when: string; driver: string; car: string; link: string | null };
 const n = (count: number | undefined, word: string) => `${count ?? 1} ${word}${count === 1 || count === undefined ? "" : "s"}`;
 
 export const en = {
@@ -85,6 +89,8 @@ export const en = {
     notes: "Driver's notes",
   },
   trips: {
+    toRate: "Rate your trips",
+    rateWith: (name: string) => `Rate ${name}`,
     title: "Trips",
     empty: "No trips yet",
     emptyHint: "Rides you request and journeys you offer will appear here.",
@@ -111,6 +117,13 @@ export const en = {
       booking_cancelled_by_passenger: (d: NoticeData) => `${d.passenger_name} cancelled their booking.${d.reason ? ` “${d.reason}”` : ""}`,
       booking_cancelled_by_driver: (d: NoticeData) => `${d.driver_name} cancelled the ride to ${d.dropoff}.${d.reason ? ` “${d.reason}”` : ""}`,
       new_message: (d: NoticeData) => `${d.sender_name}: ${d.preview}`,
+      trip_started: (d: NoticeData) => `Your trip to ${d.dropoff} has started. You can share it with someone you trust.`,
+      trip_completed: (d: NoticeData) =>
+        d.to === "driver"
+          ? `Journey finished. Rate your ${n(d.passengers, "passenger")}.`
+          : `You've arrived at ${d.dropoff}. How was the ride with ${d.driver_name}?`,
+      sos_raised: (d: NoticeData) =>
+        `SOS from ${d.name}${d.role ? `, ${d.role === "driver" ? "the driver" : "a passenger"}` : ""}${d.phone ? ` (0${d.phone.slice(3)})` : ""}. Call them now.`,
     },
   },
   chat: {
@@ -133,6 +146,8 @@ export const en = {
     trust: "Trust badge",
     verification: "Verification centre",
     verificationHint: "Raise your trust badge and unlock services",
+    contacts: "Emergency contacts",
+    contactsHint: "People to text if something goes wrong on a trip",
     language: "Language",
     mode: "App mode",
     signOut: "Sign out",
@@ -307,6 +322,61 @@ export const en = {
       cancelled_by_driver: "Cancelled by you",
       completed: "Completed",
     },
+  },
+  safety: {
+    title: "Safety",
+    open: "Safety and SOS",
+    sos: "SOS",
+    sosIntro: "If you are in danger, call emergency services first. TransitX's safety team is alerted as soon as you press any button below.",
+    call999: "Call 999 (police)",
+    call112: "Call 112 (emergency)",
+    textContacts: "Text my emergency contacts",
+    noContacts: "You haven't added emergency contacts yet.",
+    addContacts: "Add emergency contacts",
+    alerted: "TransitX's safety team has been alerted and will call you.",
+    alertFailed: "We couldn't reach TransitX. Call 999 if you are in danger.",
+    shareTitle: "Share this trip",
+    shareIntro: "Send the route, times, driver, car and plate to someone you trust. Phone numbers are never shared.",
+    share: "Share trip",
+    stopSharing: "Stop sharing",
+    stopped: "The link no longer works.",
+    noLinkYet: "A live link will be added once the TransitX website is online. The message still has all the trip details.",
+    sosText: (x: TripText) =>
+      `I need help. I'm on a TransitX trip ${x.route}, ${x.when}. Driver: ${x.driver}. Car: ${x.car}.${x.link ? ` Follow the trip: ${x.link}` : ""} Please call me.`,
+    shareText: (x: TripText) =>
+      `I'm travelling ${x.route}, ${x.when}, with TransitX. Driver: ${x.driver}. Car: ${x.car}.${x.link ? ` Follow the trip: ${x.link}` : ""}`,
+    contactsTitle: "Emergency contacts",
+    contactsIntro: "Up to three people you can text in one tap from the SOS screen. They are not contacted unless you choose to.",
+    name: "Name",
+    phone: "Mobile number",
+    add: "Add contact",
+    remove: "Remove",
+    invalidPhone: "Enter a Kenyan mobile number, like 0712 345 678.",
+    nameRequired: "Enter a name.",
+    full: "You have three contacts. Remove one to add another.",
+    startJourney: "Start journey",
+    startHint: "You can start from one hour before departure. Requests you haven't answered will lapse.",
+    endJourney: "End journey",
+    endConfirmTitle: "End this journey?",
+    endConfirmBody: "Every passenger will be marked as dropped off and asked to rate the trip.",
+    keepGoing: "Not yet",
+    sharedTitle: "Shared trip",
+    sharedBy: (name: string, role: string) => `${name} shared this ${role === "driver" ? "journey they're driving" : "trip"} with you.`,
+    sharedGone: "This link has expired or was turned off.",
+    statuses: { scheduled: "Not started yet", in_progress: "On the way", completed: "Arrived", cancelled: "Cancelled" },
+    departs: "Leaves",
+    arrives: "Expected to arrive",
+    started: "Started",
+    finished: "Arrived",
+    rateTitle: "Rate your trip",
+    rateQuestion: (name: string) => `How was your trip with ${name}?`,
+    stars: (k: number) => (k === 1 ? "1 star" : `${k} stars`),
+    comment: "Anything to add? (optional)",
+    commentHint: "Ratings are shown only as an average, so the other person can't tell which one is yours.",
+    submit: "Submit rating",
+    thanks: "Thanks for rating your trip.",
+    rating: (avg: string, count: number) => `★ ${avg} (${count})`,
+    newMember: "New on TransitX",
   },
   common: {
     loading: "Loading…",

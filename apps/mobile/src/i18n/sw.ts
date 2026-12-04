@@ -1,5 +1,5 @@
 // Kiswahili. To be reviewed by a native speaker before public launch.
-import type { NoticeData, Strings } from "./en";
+import type { NoticeData, Strings, TripText } from "./en";
 
 export const sw: Strings = {
   tabs: { home: "Nyumbani", trips: "Safari", inbox: "Ujumbe", account: "Akaunti" },
@@ -81,6 +81,8 @@ export const sw: Strings = {
     notes: "Maelezo ya dereva",
   },
   trips: {
+    toRate: "Toa alama kwa safari zako",
+    rateWith: (name: string) => `Mpe ${name} alama`,
     title: "Safari",
     empty: "Bado hakuna safari",
     emptyHint: "Safari unazoomba na unazotoa zitaonekana hapa.",
@@ -107,6 +109,13 @@ export const sw: Strings = {
       booking_cancelled_by_passenger: (d: NoticeData) => `${d.passenger_name} ameghairi nafasi yake.${d.reason ? ` “${d.reason}”` : ""}`,
       booking_cancelled_by_driver: (d: NoticeData) => `${d.driver_name} ameghairi safari ya kwenda ${d.dropoff}.${d.reason ? ` “${d.reason}”` : ""}`,
       new_message: (d: NoticeData) => `${d.sender_name}: ${d.preview}`,
+      trip_started: (d: NoticeData) => `Safari yako kwenda ${d.dropoff} imeanza. Unaweza kuishiriki na mtu unayemwamini.`,
+      trip_completed: (d: NoticeData) =>
+        d.to === "driver"
+          ? `Safari imekamilika. Wape alama ${d.passengers === 1 ? "abiria wako" : `abiria wako ${d.passengers}`}.`
+          : `Umefika ${d.dropoff}. Safari na ${d.driver_name} ilikuwaje?`,
+      sos_raised: (d: NoticeData) =>
+        `SOS kutoka kwa ${d.name}${d.role ? `, ${d.role === "driver" ? "dereva" : "abiria"}` : ""}${d.phone ? ` (0${d.phone.slice(3)})` : ""}. Mpigie sasa.`,
     },
   },
   chat: {
@@ -129,6 +138,8 @@ export const sw: Strings = {
     trust: "Beji ya uaminifu",
     verification: "Kituo cha uthibitisho",
     verificationHint: "Ongeza beji yako ya uaminifu na ufungue huduma",
+    contacts: "Watu wa dharura",
+    contactsHint: "Watu wa kutumia ujumbe jambo likienda vibaya safarini",
     language: "Lugha",
     mode: "Hali ya programu",
     signOut: "Toka",
@@ -303,6 +314,61 @@ export const sw: Strings = {
       cancelled_by_driver: "Imeghairiwa na wewe",
       completed: "Imekamilika",
     },
+  },
+  safety: {
+    title: "Usalama",
+    open: "Usalama na SOS",
+    sos: "SOS",
+    sosIntro: "Ukiwa hatarini, piga simu kwa huduma za dharura kwanza. Timu ya usalama ya TransitX inajulishwa mara tu unapobonyeza kitufe chochote hapa chini.",
+    call999: "Piga 999 (polisi)",
+    call112: "Piga 112 (dharura)",
+    textContacts: "Tuma ujumbe kwa watu wangu wa dharura",
+    noContacts: "Bado hujaongeza watu wa dharura.",
+    addContacts: "Ongeza watu wa dharura",
+    alerted: "Timu ya usalama ya TransitX imejulishwa na itakupigia simu.",
+    alertFailed: "Hatukuweza kufikia TransitX. Piga 999 ukiwa hatarini.",
+    shareTitle: "Shiriki safari hii",
+    shareIntro: "Tuma njia, saa, dereva, gari na nambari ya usajili kwa mtu unayemwamini. Nambari za simu hazishirikiwi kamwe.",
+    share: "Shiriki safari",
+    stopSharing: "Acha kushiriki",
+    stopped: "Kiungo hakifanyi kazi tena.",
+    noLinkYet: "Kiungo cha moja kwa moja kitaongezwa tovuti ya TransitX ikiwa hewani. Ujumbe bado una maelezo yote ya safari.",
+    sosText: (x: TripText) =>
+      `Nahitaji msaada. Niko kwenye safari ya TransitX ${x.route}, ${x.when}. Dereva: ${x.driver}. Gari: ${x.car}.${x.link ? ` Fuatilia safari: ${x.link}` : ""} Tafadhali nipigie.`,
+    shareText: (x: TripText) =>
+      `Ninasafiri ${x.route}, ${x.when}, na TransitX. Dereva: ${x.driver}. Gari: ${x.car}.${x.link ? ` Fuatilia safari: ${x.link}` : ""}`,
+    contactsTitle: "Watu wa dharura",
+    contactsIntro: "Hadi watu watatu unaoweza kuwatumia ujumbe kwa mguso mmoja kutoka skrini ya SOS. Hawawasiliani nao isipokuwa ukichagua.",
+    name: "Jina",
+    phone: "Nambari ya simu",
+    add: "Ongeza mtu",
+    remove: "Ondoa",
+    invalidPhone: "Weka nambari ya simu ya Kenya, kama 0712 345 678.",
+    nameRequired: "Weka jina.",
+    full: "Una watu watatu. Ondoa mmoja ili kuongeza mwingine.",
+    startJourney: "Anza safari",
+    startHint: "Unaweza kuanza kuanzia saa moja kabla ya kuondoka. Maombi ambayo hujajibu yataisha.",
+    endJourney: "Maliza safari",
+    endConfirmTitle: "Maliza safari hii?",
+    endConfirmBody: "Kila abiria atawekwa kuwa ameshushwa na ataombwa kutoa alama kwa safari.",
+    keepGoing: "Bado",
+    sharedTitle: "Safari iliyoshirikiwa",
+    sharedBy: (name: string, role: string) => `${name} ameshiriki nawe ${role === "driver" ? "safari anayoendesha" : "safari yake"}.`,
+    sharedGone: "Kiungo hiki kimeisha muda au kimezimwa.",
+    statuses: { scheduled: "Bado haijaanza", in_progress: "Iko njiani", completed: "Imefika", cancelled: "Imeghairiwa" },
+    departs: "Inaondoka",
+    arrives: "Inatarajiwa kufika",
+    started: "Ilianza",
+    finished: "Ilifika",
+    rateTitle: "Toa alama kwa safari",
+    rateQuestion: (name: string) => `Safari yako na ${name} ilikuwaje?`,
+    stars: (k: number) => (k === 1 ? "nyota 1" : `nyota ${k}`),
+    comment: "Una la kuongeza? (si lazima)",
+    commentHint: "Alama zinaonyeshwa kama wastani tu, kwa hivyo mtu mwingine hawezi kujua ipi ni yako.",
+    submit: "Tuma alama",
+    thanks: "Asante kwa kutoa alama kwa safari yako.",
+    rating: (avg: string, count: number) => `★ ${avg} (${count})`,
+    newMember: "Mgeni kwenye TransitX",
   },
   common: {
     loading: "Inapakia…",

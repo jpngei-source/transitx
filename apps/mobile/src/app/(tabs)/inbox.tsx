@@ -22,6 +22,9 @@ const ICONS: Record<Kind, keyof typeof Ionicons.glyphMap> = {
   booking_cancelled_by_passenger: "remove-circle-outline",
   booking_cancelled_by_driver: "remove-circle-outline",
   new_message: "chatbubble-ellipses-outline",
+  trip_started: "navigate-outline",
+  trip_completed: "star-outline",
+  sos_raised: "warning-outline",
 };
 
 // Booking requests, answers and new messages, newest first. Tapping one opens what it is about.
@@ -56,6 +59,12 @@ export default function Inbox() {
     if (!n.read_at) void markRead([n.id]);
     if (n.kind === "new_message" && n.booking_id) {
       router.push({ pathname: "/chat/[booking]", params: { booking: n.booking_id } });
+    } else if (n.kind === "trip_completed") {
+      if (n.data.to === "passenger" && n.booking_id) {
+        router.push({ pathname: "/rate/[booking]", params: { booking: n.booking_id, name: n.data.driver_name ?? "" } });
+      } else router.push("/trips");
+    } else if (n.kind === "sos_raised") {
+      // Handled by the safety team in the admin site.
     } else if (n.journey_id) {
       router.push(n.data.to === "driver"
         ? { pathname: "/drive/journey/[id]", params: { id: n.journey_id } }

@@ -34,11 +34,11 @@ export function Card({ children, style }: { children: ReactNode; style?: object 
 
 export function Button({
   label, onPress, variant = "primary", loading = false, disabled = false,
-}: { label: string; onPress: () => void; variant?: "primary" | "secondary" | "quiet"; loading?: boolean; disabled?: boolean }) {
+}: { label: string; onPress: () => void; variant?: "primary" | "secondary" | "quiet" | "danger"; loading?: boolean; disabled?: boolean }) {
   const c = useColors();
   const inactive = disabled || loading;
-  const bg = variant === "primary" ? c.brand : variant === "secondary" ? c.brandSoft : "transparent";
-  const fg = variant === "primary" ? c.onBrand : c.brand;
+  const bg = variant === "primary" ? c.brand : variant === "danger" ? c.danger : variant === "secondary" ? c.brandSoft : "transparent";
+  const fg = variant === "primary" || variant === "danger" ? c.onBrand : c.brand;
   return (
     <Pressable
       accessibilityRole="button"
