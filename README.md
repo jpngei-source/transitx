@@ -41,6 +41,10 @@ npm install
 npm test
 ```
 
+## Phone sign-in during development
+
+There is no SMS provider yet. `supabase/migrations/20261204000100_dev_send_sms_hook.sql` adds a Send SMS auth hook that sends nothing, so Phone sign-in can be switched on and tested with a Supabase test phone number (Authentication > Sign In / Providers > Phone > Test Phone Numbers and OTPs), whose fixed code needs no SMS. Real numbers receive no code while this hook is enabled. Before launch: connect a real SMS provider, disable the hook, remove the test numbers and drop the function.
+
 ## Secrets
 
 All keys live in Supabase Edge Function secrets (see `.env.example` for the names). No secret is ever committed or shipped in an app. The `.env` files are git-ignored.
