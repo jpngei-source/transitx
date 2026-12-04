@@ -1,8 +1,12 @@
 // Test database: PGlite (PostgreSQL compiled to WebAssembly) with a minimal stand-in for the
 // parts of Supabase the migrations depend on (auth schema, auth.uid(), API roles).
 // Storage migrations are skipped because PGlite has no Supabase Storage schema.
+// PostGIS and btree_gist are loaded as PGlite extensions; on Supabase they live in the
+// "extensions" schema, so the stub creates that schema too.
 
 import { PGlite } from "@electric-sql/pglite";
+import { btree_gist } from "@electric-sql/pglite/contrib/btree_gist";
+import { postgis } from "@electric-sql/pglite-postgis";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -14,6 +18,8 @@ const SUPABASE_STUB = `
   create role service_role nologin bypassrls;
   create role supabase_auth_admin nologin;
   create schema auth;
+  create schema extensions;
+  grant usage on schema extensions to anon, authenticated, service_role;
   create table auth.users (
     id uuid primary key default gen_random_uuid(),
     email text,
@@ -33,7 +39,7 @@ const SUPABASE_STUB = `
 `;
 
 export async function freshDb(): Promise<PGlite> {
-  const db = new PGlite();
+  const db = new PGlite({ extensions: { postgis, btree_gist } });
   await db.exec(SUPABASE_STUB);
   const files = readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith(".sql") && !f.includes("storage")).sort();
   for (const f of files) {
