@@ -1,9 +1,18 @@
 // Connects the provider-independent sign-in code service to Supabase (Deno only).
 //
 // Accounts stay in Supabase Auth and are found by their verified phone or email, so changing
-// the SMS or email provider never touches them. After the code checks out, the person is signed
-// in by setting a long random password on their account for a moment, exchanging it for a
-// session, and replacing it again at once. Nobody ever sees or uses these passwords.
+// the SMS or email provider never touches them.
+//
+// After the code checks out, the person is signed in without touching their password, because
+// Supabase Auth signs a user out of every device whenever an administrator changes the password.
+// (An earlier version set and then replaced a random password; the replacement ended the new
+// session at once and the app showed "Auth session missing!".)
+// - Email: a one-time sign-in token is made on the server and exchanged for a session straight
+//   away. Nothing is emailed by Supabase; Sojona's own code was the proof.
+// - Phone: Supabase can't make that token for a phone number, so a long random password is set
+//   once and exchanged for a session. It is never replaced afterwards (that would end the session),
+//   nobody ever sees it, and the next sign-in sets a new one. Setting it does sign the number out
+//   on other devices, which only matters once SMS sign-in is switched on.
 
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
 import type { Channel } from "./core.ts";
@@ -58,21 +67,26 @@ export function supabaseDeps(): OtpDeps {
     },
 
     async createSession(userId: string, channel: Channel, destination: string): Promise<Session> {
+      const client = createClient(url, serviceKey, noPersist);
+      const toSession = (s: { access_token: string; refresh_token: string; expires_in: number; expires_at?: number }): Session =>
+        ({ access_token: s.access_token, refresh_token: s.refresh_token, expires_in: s.expires_in, expires_at: s.expires_at });
+
+      if (channel === "email") {
+        const link = await admin.auth.admin.generateLink({ type: "magiclink", email: destination });
+        const tokenHash = link.data?.properties?.hashed_token;
+        if (link.error || !tokenHash) throw new Error(`sign-in token: ${link.error?.message ?? "none"}`);
+        const { data, error } = await client.auth.verifyOtp({ token_hash: tokenHash, type: "magiclink" });
+        if (error || !data?.session) throw new Error(`sign in: ${error?.message ?? "no session"}`);
+        return toSession(data.session);
+      }
+
       for (let tryNumber = 1; tryNumber <= 2; tryNumber++) {
         const password = randomPassword();
         const set = await admin.auth.admin.updateUserById(userId, { password });
         if (set.error) throw new Error(`set password: ${set.error.message}`);
-        const client = createClient(url, serviceKey, noPersist);
-        const { data, error } = await client.auth.signInWithPassword(
-          channel === "sms" ? { phone: destination, password } : { email: destination, password },
-        );
-        // Replace the password straight away, whether or not the sign-in worked.
-        await admin.auth.admin.updateUserById(userId, { password: randomPassword() });
-        if (data?.session) {
-          const s = data.session;
-          return { access_token: s.access_token, refresh_token: s.refresh_token, expires_in: s.expires_in, expires_at: s.expires_at };
-        }
-        // A sign-in for the same account at the same moment can replace the password in between; try once more.
+        const { data, error } = await client.auth.signInWithPassword({ phone: destination, password });
+        if (data?.session) return toSession(data.session);
+        // A sign-in for the same number at the same moment can replace the password in between; try once more.
         if (tryNumber === 2) throw new Error(`sign in: ${error?.message ?? "no session"}`);
       }
       throw new Error("unreachable");

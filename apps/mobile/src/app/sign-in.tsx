@@ -115,7 +115,7 @@ export default function SignIn() {
     if (!name.trim()) return setError(t.signIn.invalidName);
     void run(async () => {
       await updateProfile({ display_name: name.trim() });
-      router.back();
+      leaveSignIn();
     });
   };
 
@@ -230,6 +230,12 @@ export default function SignIn() {
   );
 }
 
+// Back to wherever sign-in was opened from, or Home when the app was opened straight onto it.
+function leaveSignIn() {
+  if (router.canGoBack()) router.back();
+  else router.replace("/");
+}
+
 function LinkButton({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
   const c = useColors();
   return (
@@ -250,11 +256,11 @@ function NameStep({ name, setName, error, busy, onSubmit }: {
 }) {
   const { t } = useI18n();
   const { profile } = useAuth();
-  // Returning users already have a name: skip straight back.
-  if (profile && profile.display_name !== PLACEHOLDER_NAME) {
-    router.back();
-    return null;
-  }
+  // Returning users already have a name: leave sign-in once it has loaded. This runs after
+  // rendering, because navigating while React is still drawing the screen is an error.
+  const named = !!profile && profile.display_name !== PLACEHOLDER_NAME;
+  useEffect(() => { if (named) leaveSignIn(); }, [named]);
+  if (named) return null;
   return (
     <>
       <Field
