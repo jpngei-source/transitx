@@ -1,14 +1,14 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Notice, Screen, Segmented, TrustBadgeChip } from "../../components/ui";
+import { Screen, Segmented, TrustBadgeChip } from "../../components/ui";
+import { VehicleArt } from "../../components/VehicleArt";
+import type { ArtKind } from "../../components/art";
 import { DriveHome } from "../../components/DriveHome";
 import { PLACEHOLDER_NAME, useAuth, type AppMode } from "../../auth/AuthProvider";
 import { useI18n } from "../../i18n";
-import { searchEnabled, services } from "../../features";
-import { radius, space, type, useColors } from "../../theme/tokens";
-
-type Tile = { key: keyof typeof services; icon: keyof typeof Ionicons.glyphMap; title: string; hint: string };
+import { services } from "../../features";
+import { radius, shadow, space, tints, type, useColors, useIsDark } from "../../theme/tokens";
 
 export default function Home() {
   const { t } = useI18n();
@@ -46,67 +46,113 @@ function HomeTitle({ text }: { text: string }) {
 
 function TravelHome() {
   const c = useColors();
+  const dark = useIsDark();
   const { t } = useI18n();
-  const tiles: Tile[] = [
-    { key: "rideSharing", icon: "car-outline", title: t.home.rideSharing, hint: t.home.rideSharingHint },
-    { key: "publicTransport", icon: "bus-outline", title: t.home.publicTransport, hint: t.home.publicTransportHint },
-    { key: "onDemand", icon: "flash-outline", title: t.home.onDemand, hint: t.home.onDemandHint },
-    { key: "cargo", icon: "cube-outline", title: t.home.cargo, hint: t.home.cargoHint },
+  const { setMode } = useAuth();
+  const tiles: { kind: ArtKind; label: string; enabled: boolean; go?: () => void }[] = [
+    { kind: "boda", label: t.home.tiles.boda, enabled: services.onDemand, go: () => router.push({ pathname: "/ride/request", params: { class: "motorbike" } }) },
+    { kind: "tuktuk", label: t.home.tiles.tuktuk, enabled: services.onDemand, go: () => router.push({ pathname: "/ride/request", params: { class: "tuktuk" } }) },
+    { kind: "taxi", label: t.home.tiles.taxi, enabled: services.onDemand, go: () => router.push({ pathname: "/ride/request", params: { class: "car" } }) },
+    { kind: "share", label: t.home.tiles.share, enabled: services.rideSharing, go: () => router.push("/travel/search") },
+    { kind: "bus", label: t.home.tiles.bus, enabled: services.publicTransport },
+    { kind: "cargo", label: t.home.tiles.cargo, enabled: services.cargo },
   ];
+  const tint = (k: ArtKind) => (dark ? tints[k].dark : tints[k].light);
+
   return (
     <>
+      {/* The main way in, as in other ride apps: say where you're going and get a ride now. */}
       <Pressable
         accessibilityRole="search"
-        accessibilityState={{ disabled: !searchEnabled }}
-        disabled={!searchEnabled}
-        onPress={() => router.push("/travel/search")}
-        style={({ pressed }) => [styles.search, { backgroundColor: c.surface, borderColor: c.border, opacity: !searchEnabled ? 0.7 : pressed ? 0.85 : 1 }]}
+        accessibilityLabel={`${t.home.whereTo} ${t.home.whereToHint}`}
+        disabled={!services.onDemand}
+        onPress={() => router.push("/ride/request")}
+        style={({ pressed }) => [styles.search, shadow, { backgroundColor: c.surface, opacity: pressed ? 0.9 : 1 }]}
       >
-        <Ionicons name="search" size={20} color={c.textMuted} />
-        <Text style={[type.body, { color: c.textMuted }]}>{t.home.whereTo}</Text>
+        <View style={[styles.searchIcon, { backgroundColor: c.brand }]}>
+          <Ionicons name="search" size={20} color={c.onBrand} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={[type.heading, { color: c.text }]}>{t.home.whereTo}</Text>
+          <Text style={[type.small, { color: c.textMuted }]} numberOfLines={1}>{t.home.whereToHint}</Text>
+        </View>
+        <View style={[styles.nowChip, { backgroundColor: c.brandSoft }]}>
+          <Ionicons name="time" size={14} color={c.brand} />
+          <Text style={[type.caption, { color: c.brand, fontWeight: "700" }]}>{t.home.now}</Text>
+        </View>
       </Pressable>
-      {!searchEnabled ? <Notice>{t.home.searchSoon}</Notice> : null}
 
-      <Text style={[type.subheading, { color: c.text, marginBottom: space.md }]}>{t.home.services}</Text>
+      <Text accessibilityRole="header" style={[type.subheading, { color: c.text, marginTop: space.xl, marginBottom: space.md }]}>{t.home.ways}</Text>
       <View style={styles.grid}>
-        {tiles.map((tile) => {
-          const enabled = services[tile.key];
-          return (
-            <Pressable
-              key={tile.key}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !enabled }}
-              accessibilityHint={enabled ? tile.hint : t.home.comingSoon}
-              disabled={!enabled}
-              onPress={tile.key === "rideSharing" ? () => router.push("/travel/search") : tile.key === "onDemand" ? () => router.push("/ride/request") : undefined}
-              style={({ pressed }) => [
-                styles.tile,
-                { backgroundColor: c.surface, borderColor: c.border, opacity: pressed ? 0.85 : 1 },
-              ]}
-            >
-              <View style={[styles.tileIcon, { backgroundColor: c.brandSoft }]}>
-                <Ionicons name={tile.icon} size={26} color={c.brand} />
+        {tiles.map((tile) => (
+          <Pressable
+            key={tile.kind}
+            accessibilityRole="button"
+            accessibilityLabel={tile.enabled ? tile.label : `${tile.label}, ${t.home.comingSoon}`}
+            accessibilityState={{ disabled: !tile.enabled }}
+            disabled={!tile.enabled}
+            onPress={tile.go}
+            style={({ pressed }) => [styles.tile, { backgroundColor: tint(tile.kind), transform: [{ scale: pressed ? 0.97 : 1 }] }]}
+          >
+            {!tile.enabled ? (
+              <View style={[styles.soon, { backgroundColor: c.surface }]}>
+                <Text style={[type.caption, { color: c.textMuted, fontSize: 10 }]}>{t.home.soon}</Text>
               </View>
-              <Text style={[type.subheading, { color: c.text }]}>{tile.title}</Text>
-              <Text style={[type.small, { color: c.textMuted }]} numberOfLines={2}>{tile.hint}</Text>
-              {!enabled ? (
-                <Text style={[type.caption, { color: c.warning, marginTop: space.xs }]}>{t.home.comingSoon}</Text>
-              ) : null}
-            </Pressable>
-          );
-        })}
+            ) : null}
+            <VehicleArt kind={tile.kind} width={84} dim={!tile.enabled} />
+            <Text style={[type.small, { color: tile.enabled ? c.text : c.textMuted, fontWeight: "600", marginTop: space.xs }]} numberOfLines={1}>
+              {tile.label}
+            </Text>
+          </Pressable>
+        ))}
       </View>
+
+      {services.rideSharing ? (
+        <Promo
+          art="share" tintKey="share" title={t.home.shareTitle} body={t.home.shareBody} cta={t.home.shareCta}
+          onPress={() => router.push("/travel/search")}
+        />
+      ) : null}
+      <Promo
+        art="boda" tintKey="taxi" title={t.home.earnTitle} body={t.home.earnBody} cta={t.home.earnCta}
+        onPress={() => void setMode("provide")}
+      />
     </>
+  );
+}
+
+function Promo({ art, tintKey, title, body, cta, onPress }: {
+  art: ArtKind; tintKey: keyof typeof tints; title: string; body: string; cta: string; onPress: () => void;
+}) {
+  const c = useColors();
+  const dark = useIsDark();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${body}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.promo, { backgroundColor: dark ? tints[tintKey].dark : tints[tintKey].light, opacity: pressed ? 0.9 : 1 }]}
+    >
+      <View style={{ flex: 1, paddingRight: space.sm }}>
+        <Text style={[type.subheading, { color: c.text }]}>{title}</Text>
+        <Text style={[type.small, { color: c.textSoft, marginTop: space.xs }]}>{body}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: space.md }}>
+          <Text style={[type.small, { color: c.brand, fontWeight: "700" }]}>{cta}</Text>
+          <Ionicons name="arrow-forward" size={16} color={c.brand} />
+        </View>
+      </View>
+      <VehicleArt kind={art} width={110} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "flex-start", marginBottom: space.lg },
-  search: {
-    flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 56,
-    borderWidth: 1, borderRadius: radius.lg, paddingHorizontal: space.lg, marginBottom: space.md,
-  },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
-  tile: { flexBasis: "47%", flexGrow: 1, borderWidth: 1, borderRadius: radius.lg, padding: space.lg, gap: space.xs, minHeight: 150 },
-  tileIcon: { width: 44, height: 44, borderRadius: radius.md, alignItems: "center", justifyContent: "center", marginBottom: space.sm },
+  search: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 76, borderRadius: radius.xl, paddingHorizontal: space.md, paddingVertical: space.md },
+  searchIcon: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  nowChip: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: space.sm, paddingVertical: 6, borderRadius: radius.pill },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  tile: { flexBasis: "31%", flexGrow: 1, borderRadius: radius.lg, paddingTop: space.md, paddingBottom: space.sm, alignItems: "center", minHeight: 110 },
+  soon: { position: "absolute", top: 6, right: 6, paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.pill, zIndex: 1 },
+  promo: { flexDirection: "row", alignItems: "center", borderRadius: radius.xl, padding: space.lg, marginTop: space.lg },
 });

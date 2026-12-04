@@ -8,7 +8,8 @@ import { useI18n } from "../../i18n";
 import type { Strings } from "../../i18n/en";
 import { isBackendConfigured, supabase } from "../../lib/supabase";
 import { formatKenyaDateTime, formatMoney } from "../../lib/rides";
-import { ACTIVE_RIDE, CLASS_ICONS, type RideStatus } from "../../lib/ondemand";
+import { ACTIVE_RIDE, type RideStatus } from "../../lib/ondemand";
+import { CLASS_ART, VehicleArt } from "../../components/VehicleArt";
 import type { VehicleClass } from "../../i18n/en";
 import { space, type, useColors } from "../../theme/tokens";
 
@@ -121,14 +122,14 @@ export default function Trips() {
     const statusText = i.kind === "booking" ? t.travel.statuses[i.status] : i.kind === "ride" ? t.ondemand.statuses[i.status] : t.drive.statuses[i.status];
     const tone = (i.kind === "booking" && i.status === "confirmed") || (i.kind === "ride" && i.live && i.status !== "searching") ? c.success
       : (i.kind === "booking" && i.status === "requested") || (i.kind === "ride" && i.status === "searching") ? c.warning : c.textMuted;
-    const icon = i.kind === "ride" ? CLASS_ICONS[i.cls] : i.kind === "journey" ? "car-sport-outline" : "person-outline";
+    const art = i.kind === "ride" ? CLASS_ART[i.cls] : "share";
     const driving = i.kind === "journey" || (i.kind === "ride" && i.driving);
     return (
       <Pressable key={`${i.kind}-${i.id}`} accessibilityRole="button" onPress={() => open(i)}
         style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1, marginBottom: space.md })}>
         <Card style={{ opacity: i.live ? 1 : 0.7 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
-            <Ionicons name={icon} size={22} color={c.brand} />
+            <VehicleArt kind={art} width={48} />
             <View style={{ flex: 1 }}>
               <Text style={[type.subheading, { color: c.text }]}>{i.title}</Text>
               <Text style={[type.small, { color: c.textSoft, marginTop: space.xs }]}>{formatKenyaDateTime(i.at, language)}</Text>

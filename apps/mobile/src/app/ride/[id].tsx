@@ -8,8 +8,9 @@ import { useI18n } from "../../i18n";
 import type { VehicleClass } from "../../i18n/en";
 import { supabase } from "../../lib/supabase";
 import { displayPlate, formatDistance, formatMoney } from "../../lib/rides";
-import { ACTIVE_RIDE, CLASS_ICONS, etaMinutes, minutes, secondsLeft, type RideStatus } from "../../lib/ondemand";
+import { ACTIVE_RIDE, etaMinutes, minutes, secondsLeft, type RideStatus } from "../../lib/ondemand";
 import { space, type, useColors } from "../../theme/tokens";
+import { CLASS_ART, VehicleArt } from "../../components/VehicleArt";
 
 type Ride = {
   ride_id: string; status: RideStatus; my_role: "passenger" | "driver"; vehicle_class: VehicleClass;
@@ -183,7 +184,7 @@ export default function LiveRide() {
 
       <Card style={{ marginTop: space.md }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          <Ionicons name={CLASS_ICONS[ride.vehicle_class]} size={20} color={c.brand} />
+          <VehicleArt kind={CLASS_ART[ride.vehicle_class]} width={48} />
           <Text style={[type.subheading, { color: c.text, flex: 1 }]}>{t.ondemand.classes[ride.vehicle_class]}</Text>
           <Text style={[type.subheading, { color: c.text }]}>{fare}</Text>
         </View>
