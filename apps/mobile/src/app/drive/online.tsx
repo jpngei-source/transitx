@@ -6,7 +6,7 @@ import { PlacePicker } from "../../components/PlacePicker";
 import { useAuth } from "../../auth/AuthProvider";
 import { useI18n } from "../../i18n";
 import type { VehicleClass } from "../../i18n/en";
-import { supabase } from "../../lib/supabase";
+import { supabase, uniqueTopic } from "../../lib/supabase";
 import { usePlaces } from "../../lib/places";
 import { currentPosition, watchPosition } from "../../lib/location";
 import { displayPlate, formatDistance, formatKenyaDateTime, formatMoney, type Place } from "../../lib/rides";
@@ -86,7 +86,7 @@ export default function DriveOnline() {
     if (!supabase || !session || !online) return;
     const client = supabase;
     const channel = client
-      .channel(`driver-${session.user.id}`)
+      .channel(uniqueTopic(`driver-${session.user.id}`))
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${session.user.id}` },
         () => { void load(); inboxChanged(); })
       .subscribe();

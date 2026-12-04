@@ -21,3 +21,15 @@ export const supabase: SupabaseClient | null = isBackendConfigured
       },
     })
   : null;
+
+let topicCount = 0;
+/**
+ * A realtime channel name that no other subscription uses. supabase.channel(name) hands back the
+ * existing channel when the name is taken, and adding listeners to an already-subscribed channel
+ * throws ("cannot add postgres_changes callbacks ... after subscribe()"). Two screens watching the
+ * same wallet or ride at once would hit that, so every subscription gets its own name.
+ */
+export function uniqueTopic(name: string): string {
+  topicCount += 1;
+  return `${name}-${topicCount}-${Math.random().toString(36).slice(2, 8)}`;
+}

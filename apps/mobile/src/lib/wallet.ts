@@ -2,7 +2,7 @@
 // the balance, starts M-Pesa top-ups and explains fee errors.
 
 import { useCallback, useEffect, useState } from "react";
-import { supabase } from "./supabase";
+import { supabase, uniqueTopic } from "./supabase";
 
 export { feeProblem, parseShillings, type FeeProblem } from "./fees";
 
@@ -47,7 +47,7 @@ export function useWallet(userId: string | null) {
     const client = supabase;
     void reload();
     const channel = client
-      .channel(`wallet-${userId}`)
+      .channel(uniqueTopic(`wallet-${userId}`))
       .on("postgres_changes", { event: "*", schema: "public", table: "wallets", filter: `user_id=eq.${userId}` }, () => void reload())
       .subscribe();
     return () => void client.removeChannel(channel);

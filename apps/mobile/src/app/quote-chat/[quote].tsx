@@ -6,7 +6,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Button, Loading, Notice } from "../../components/ui";
 import { useAuth } from "../../auth/AuthProvider";
 import { useI18n } from "../../i18n";
-import { supabase } from "../../lib/supabase";
+import { supabase, uniqueTopic } from "../../lib/supabase";
 import { inboxChanged } from "../../lib/inbox";
 import { formatKenyaDateTime } from "../../lib/rides";
 import { minTouch, radius, space, type, useColors } from "../../theme/tokens";
@@ -54,7 +54,7 @@ export default function QuoteChat() {
     if (!supabase || !quote) return;
     const client = supabase;
     const channel = client
-      .channel(`quote-chat-${quote}`)
+      .channel(uniqueTopic(`quote-chat-${quote}`))
       .on("postgres_changes", { event: "INSERT", schema: "public", table: names.messages, filter: `quote_id=eq.${quote}` },
         (payload) => {
           const m = payload.new as Message;

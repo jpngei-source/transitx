@@ -4,7 +4,7 @@ import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Button, Card, Field, Loading, Notice, Screen } from "../../../components/ui";
 import { useAuth } from "../../../auth/AuthProvider";
 import { useI18n } from "../../../i18n";
-import { supabase } from "../../../lib/supabase";
+import { supabase, uniqueTopic } from "../../../lib/supabase";
 import { displayPlate, formatKenyaDateTime, formatMoney } from "../../../lib/rides";
 import { displayKenyanPhone } from "../../../lib/phone";
 import type { Ticket } from "../../../lib/transit";
@@ -39,7 +39,7 @@ export default function TransitTicket() {
   useEffect(() => {
     if (!supabase || !id) return;
     const client = supabase;
-    const channel = client.channel(`transit-ticket-${id}`)
+    const channel = client.channel(uniqueTopic(`transit-ticket-${id}`))
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "transit_bookings", filter: `id=eq.${id}` }, () => void load())
       .subscribe();
     return () => { void client.removeChannel(channel); };

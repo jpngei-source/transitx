@@ -6,7 +6,7 @@ import { Button, Card, Loading, Notice, Screen, TrustBadgeChip } from "../../com
 import { useAuth, type TrustBadge } from "../../auth/AuthProvider";
 import { useI18n } from "../../i18n";
 import type { VehicleClass } from "../../i18n/en";
-import { supabase } from "../../lib/supabase";
+import { supabase, uniqueTopic } from "../../lib/supabase";
 import { displayPlate, formatDistance, formatMoney } from "../../lib/rides";
 import { ACTIVE_RIDE, etaMinutes, minutes, secondsLeft, type RideStatus } from "../../lib/ondemand";
 import { space, type, useColors } from "../../theme/tokens";
@@ -64,7 +64,7 @@ export default function LiveRide() {
     if (!supabase || !id || !active) return;
     const client = supabase;
     const channel = client
-      .channel(`ride-${id}`)
+      .channel(uniqueTopic(`ride-${id}`))
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "rides", filter: `id=eq.${id}` }, () => void load())
       .subscribe();
     const poll = setInterval(() => void load(), 5000);

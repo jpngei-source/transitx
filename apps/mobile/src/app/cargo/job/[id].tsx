@@ -5,7 +5,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Button, Card, Field, Loading, Notice, Screen, SectionTitle } from "../../../components/ui";
 import { useAuth } from "../../../auth/AuthProvider";
 import { useI18n } from "../../../i18n";
-import { supabase } from "../../../lib/supabase";
+import { supabase, uniqueTopic } from "../../../lib/supabase";
 import { displayPlate, formatDistance, formatKenyaDateTime, formatMoney } from "../../../lib/rides";
 import { displayKenyanPhone } from "../../../lib/phone";
 import type { CargoJob, CargoJobStatus } from "../../../lib/cargo";
@@ -40,7 +40,7 @@ export default function CargoJobScreen() {
   useEffect(() => {
     if (!supabase || !id) return;
     const client = supabase;
-    const channel = client.channel(`cargo-job-${id}`)
+    const channel = client.channel(uniqueTopic(`cargo-job-${id}`))
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "cargo_jobs", filter: `id=eq.${id}` }, () => void load())
       .subscribe();
     return () => { void client.removeChannel(channel); };
