@@ -25,8 +25,11 @@ const SUPABASE_STUB = `
   create function auth.uid() returns uuid language sql stable as $$
     select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
   $$;
+  create function auth.jwt() returns jsonb language sql stable as $$
+    select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb
+  $$;
   grant usage on schema auth to anon, authenticated, service_role;
-  grant execute on function auth.uid() to anon, authenticated, service_role;
+  grant execute on function auth.uid(), auth.jwt() to anon, authenticated, service_role;
 `;
 
 export async function freshDb(): Promise<PGlite> {
@@ -56,15 +59,20 @@ export async function createAuthUser(
   return res.rows[0].id;
 }
 
-/** Runs fn as a signed-in user, with row-level security applied. */
-export async function asUser<T>(db: PGlite, userId: string, fn: () => Promise<T>): Promise<T> {
+/**
+ * Runs fn as a signed-in user, with row-level security applied. Sessions are two-factor (aal2)
+ * unless aal1 is passed, which is how administrator powers are tested without the second factor.
+ */
+export async function asUser<T>(db: PGlite, userId: string, fn: () => Promise<T>, aal: "aal1" | "aal2" = "aal2"): Promise<T> {
   await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [userId]);
+  await db.query(`select set_config('request.jwt.claims', $1, false)`, [JSON.stringify({ sub: userId, aal })]);
   await db.exec(`set role authenticated`);
   try {
     return await fn();
   } finally {
     await db.exec(`reset role`);
     await db.query(`select set_config('request.jwt.claim.sub', '', false)`);
+    await db.query(`select set_config('request.jwt.claims', '', false)`);
   }
 }
 
