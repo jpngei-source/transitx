@@ -161,6 +161,7 @@ export const sw: Strings = {
       seat_price_offered: (d: NoticeData) =>
         d.to === "driver" ? `${d.passenger_name} ametoa ${ksh(d.price_minor)} kwa kiti hadi ${d.dropoff}.` : `${d.driver_name} anaomba ${ksh(d.price_minor)} kwa kiti. Kubali au toa bei nyingine.`,
       wallet_credited: (d: NoticeData) => `${ksh(d.amount_minor)} zimeongezwa kwenye pochi yako${d.receipt ? ` (M-Pesa ${d.receipt})` : ""}. Salio ${ksh(d.balance_minor)}.`,
+      topup_rejected: (d: NoticeData) => `Malipo yako ya ${ksh(d.amount_minor)}${d.receipt ? ` (M-Pesa ${d.receipt})` : ""} hayakuongezwa: ${d.reason ?? ""}`,
       fee_refunded: (d: NoticeData) => `Mtu mwingine ameghairi, kwa hivyo ada yako ya Sojona ya ${ksh(d.amount_minor)} imerudishwa kwenye pochi yako.`,
       account_warning: (d: NoticeData) => `Onyo ${d.level} kati ya ${d.of}: ${d.rule ? swRules[d.rule] : ""} Gusa uone maana yake.`,
       account_restricted: (d: NoticeData) => `Akaunti yako imezuiwa kwa siku ${d.days ?? 0}. “${d.note}” Unaweza kukata rufaa.`,
@@ -586,6 +587,17 @@ export const sw: Strings = {
     bookingPayBothHint: (total: string) => `Hadi ${total} kutoka pochi yako, ikihitajika tu.`,
     feeCharged: (fee: string) => `Ada ya Sojona imelipwa: ${fee}`,
     feeRefunded: (fee: string) => `Ada ya Sojona imerudishwa: ${fee}`,
+    sendMoneySteps: (number: string, name: string) =>
+      `1. Kwenye M-Pesa, chagua Tuma Pesa na utume kiasi kwa ${number} (${name}).\n2. Ujumbe wa M-Pesa ukifika, andika msimbo wake hapa chini, kwa mfano SLK4H7XYZ2.\n3. Tunauhakiki na kuuongeza kwenye pochi yako, kwa kawaida ndani ya saa chache.`,
+    sendMoneyTo: "Tuma kwa",
+    sentFrom: "Nambari uliyotuma kutoka",
+    mpesaCode: "Msimbo wa M-Pesa",
+    mpesaCodeHelp: "Herufi na nambari 10 mwanzoni mwa ujumbe wako wa M-Pesa.",
+    badCode: "Msimbo una herufi na nambari 10, kama SLK4H7XYZ2.",
+    claim: (amount: string) => `Nimetuma ${amount}`,
+    claimed: "Asante. Tutahakiki malipo yako na kuyaongeza kwenye pochi yako. Utapata ujumbe yakikamilika.",
+    yourClaims: "Malipo yako ya Tuma Pesa",
+    claimStatus: { pending: "Yanahakikiwa", succeeded: "Yameongezwa", failed: "Hayakuongezwa", cancelled: "Yameghairiwa" },
   },
   quotes: {
     how: "Jinsi ya kuagiza",

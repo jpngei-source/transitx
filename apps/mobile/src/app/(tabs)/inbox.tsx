@@ -32,6 +32,7 @@ const ICONS: Record<Kind, keyof typeof Ionicons.glyphMap> = {
   ride_cancelled_by_passenger: "remove-circle-outline",
   ride_driver_cancelled: "refresh-circle-outline",
   wallet_credited: "wallet-outline",
+  topup_rejected: "close-circle-outline",
   fee_refunded: "arrow-undo-outline",
   quote_requested: "pricetags-outline",
   quote_received: "pricetag-outline",
@@ -86,7 +87,7 @@ export default function Inbox() {
 
   const open = (n: Notification) => {
     if (!n.read_at) void markRead([n.id]);
-    if (n.kind === "wallet_credited" || n.kind === "fee_refunded") {
+    if (n.kind === "wallet_credited" || n.kind === "fee_refunded" || n.kind === "topup_rejected") {
       router.push("/wallet");
     } else if ((n.kind === "transit_booked" || n.kind === "transit_booking_cancelled") && n.data.departure_id) {
       router.push({ pathname: "/drive/transit/departure/[id]", params: { id: n.data.departure_id } });

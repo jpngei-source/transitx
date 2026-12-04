@@ -8,7 +8,8 @@ import { supabase } from "../lib/supabase";
 import { formatKenyaDateTime, formatMoney } from "../lib/rides";
 import { displayKenyanPhone, toKenyanE164 } from "../lib/phone";
 import {
-  parseShillings, recheckTopUps, startTopUp, topUpStatus, TopUpError, useWallet, type FeeService, type WalletEntry,
+  claimSendMoney, cleanMpesaCode, mySendMoneyClaims, parseShillings, recheckTopUps, sendMoneyDetails, startTopUp, topUpStatus,
+  TopUpError, useWallet, type FeeService, type SendMoneyClaim, type SendMoneyDetails, type WalletEntry,
 } from "../lib/wallet";
 import { space, type, useColors } from "../theme/tokens";
 
@@ -16,6 +17,8 @@ const QUICK_AMOUNTS = [50, 100, 200, 500];
 const FEE_ORDER: FeeService[] = ["motorbike", "tuktuk", "car", "ride_share"];
 
 // The wallet: balance, an M-Pesa top-up, what fees cost, and every movement with its reference.
+// While the owner has Send Money switched on (before the till's M-Pesa prompt is live), top-ups are
+// sent to the owner's number by hand and the person types the M-Pesa code; an admin checks it.
 export default function WalletScreen() {
   const c = useColors();
   const { t, language } = useI18n();
@@ -29,6 +32,9 @@ export default function WalletScreen() {
   const [pending, setPending] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: "info" | "warning" | "danger"; text: string } | null>(null);
   const checks = useRef(0);
+  const [sendMoney, setSendMoney] = useState<SendMoneyDetails | null>(null);
+  const [claims, setClaims] = useState<SendMoneyClaim[]>([]);
+  const [code, setCode] = useState("");
 
   const loadEntries = useCallback(async () => {
     if (!supabase || !session) return;
@@ -40,7 +46,15 @@ export default function WalletScreen() {
     if (data) setEntries((data as WalletEntry[]).map((e) => ({ ...e, amount_minor: Number(e.amount_minor), balance_after: Number(e.balance_after) })));
   }, [session]);
 
-  useFocusEffect(useCallback(() => { void reload(); void loadEntries(); }, [reload, loadEntries]));
+  const loadSendMoney = useCallback(async () => {
+    if (!session) return;
+    const [d, c] = await Promise.all([sendMoneyDetails(), mySendMoneyClaims()]);
+    setSendMoney(d);
+    setClaims(c);
+  }, [session]);
+
+  useFocusEffect(useCallback(() => { void reload(); void loadEntries(); void loadSendMoney(); }, [reload, loadEntries, loadSendMoney]));
+  useEffect(() => { void loadSendMoney(); }, [wallet?.balance_minor, loadSendMoney]);
   useEffect(() => { void loadEntries(); }, [wallet?.balance_minor, loadEntries]);
 
   // While a top-up waits for the M-Pesa PIN, check its result every few seconds, then ask the server to
@@ -83,13 +97,32 @@ export default function WalletScreen() {
       </Screen>
     );
   }
-  if (!wallet) return <Loading />;
+  if (!wallet || !sendMoney) return <Loading />;
 
   const min = wallet.topup_min_minor / 100;
   const max = wallet.topup_max_minor / 100;
   const chosen = custom ? parseShillings(custom) : amount;
   const amountError = custom && (chosen === null || chosen < min || chosen > max) ? t.wallet.amountRange(min, max) : null;
   const phoneE164 = toKenyanE164(phone);
+
+  const mpesaCode = cleanMpesaCode(code);
+  const manual = sendMoney.enabled && !!sendMoney.number && !!sendMoney.name;
+
+  const claim = async () => {
+    if (!chosen || amountError || !phoneE164 || !mpesaCode) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await claimSendMoney(chosen, mpesaCode, phoneE164);
+      setCode("");
+      setMessage({ tone: "info", text: t.wallet.claimed });
+      await loadSendMoney();
+    } catch (e) {
+      setMessage({ tone: "danger", text: (e as TopUpError).message || t.common.error });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const topUp = async () => {
     if (!chosen || amountError || !phoneE164) return;
@@ -137,8 +170,19 @@ export default function WalletScreen() {
         onChangeText={setCustom}
         placeholder={String(min)}
       />
+      {manual ? (
+        <Card style={{ marginBottom: space.md }}>
+          <Text style={[type.small, { color: c.textSoft, fontWeight: "600" }]}>{t.wallet.sendMoneyTo}</Text>
+          <Text selectable style={[type.heading, { color: c.text, marginTop: space.xs }]}>
+            {`${displayKenyanPhone(sendMoney.number!)} · ${sendMoney.name}`}
+          </Text>
+          <Text style={[type.small, { color: c.textMuted, marginTop: space.sm }]}>
+            {t.wallet.sendMoneySteps(displayKenyanPhone(sendMoney.number!), sendMoney.name!)}
+          </Text>
+        </Card>
+      ) : null}
       <Field
-        label={t.wallet.mpesaNumber}
+        label={manual ? t.wallet.sentFrom : t.wallet.mpesaNumber}
         error={phone && !phoneE164 ? t.wallet.badPhone : null}
         keyboardType="phone-pad"
         autoComplete="tel"
@@ -146,13 +190,53 @@ export default function WalletScreen() {
         onChangeText={setPhone}
         placeholder="0712 345 678"
       />
+      {manual ? (
+        <Field
+          label={t.wallet.mpesaCode}
+          help={t.wallet.mpesaCodeHelp}
+          error={code.trim() && !mpesaCode ? t.wallet.badCode : null}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          maxLength={14}
+          value={code}
+          onChangeText={setCode}
+          placeholder="SLK4H7XYZ2"
+        />
+      ) : null}
       {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
-      <Button
-        label={chosen && !amountError ? t.wallet.payWithMpesa(formatMoney(chosen * 100, wallet.currency)) : t.wallet.topUp}
-        loading={busy || !!pending}
-        disabled={!chosen || !!amountError || !phoneE164}
-        onPress={() => void topUp()}
-      />
+      {manual ? (
+        <Button
+          label={chosen && !amountError ? t.wallet.claim(formatMoney(chosen * 100, wallet.currency)) : t.wallet.topUp}
+          loading={busy}
+          disabled={!chosen || !!amountError || !phoneE164 || !mpesaCode}
+          onPress={() => void claim()}
+        />
+      ) : (
+        <Button
+          label={chosen && !amountError ? t.wallet.payWithMpesa(formatMoney(chosen * 100, wallet.currency)) : t.wallet.topUp}
+          loading={busy || !!pending}
+          disabled={!chosen || !!amountError || !phoneE164}
+          onPress={() => void topUp()}
+        />
+      )}
+      {claims.length > 0 ? (
+        <>
+          <SectionTitle>{t.wallet.yourClaims}</SectionTitle>
+          {claims.map((cl) => (
+            <View key={cl.id} style={{ paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: c.border }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", gap: space.sm }}>
+                <Text style={[type.body, { color: c.text, flex: 1 }]}>{`${formatMoney(cl.amount_minor, wallet.currency)} · ${cl.code}`}</Text>
+                <Text style={[type.small, { color: cl.status === "succeeded" ? c.success : cl.status === "failed" ? c.danger : c.textSoft, fontWeight: "600" }]}>
+                  {t.wallet.claimStatus[cl.status]}
+                </Text>
+              </View>
+              <Text style={[type.small, { color: c.textMuted }]}>
+                {cl.status === "failed" && cl.detail ? `${formatKenyaDateTime(cl.created_at, language)} · ${cl.detail}` : formatKenyaDateTime(cl.created_at, language)}
+              </Text>
+            </View>
+          ))}
+        </>
+      ) : null}
 
       <SectionTitle>{t.wallet.feesTitle}</SectionTitle>
       <Card>

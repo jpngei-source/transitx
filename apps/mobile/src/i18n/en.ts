@@ -180,6 +180,7 @@ export const en = {
       seat_price_offered: (d: NoticeData) =>
         d.to === "driver" ? `${d.passenger_name} offered ${ksh(d.price_minor)} a seat to ${d.dropoff}.` : `${d.driver_name} asks ${ksh(d.price_minor)} a seat. Accept or offer another price.`,
       wallet_credited: (d: NoticeData) => `${ksh(d.amount_minor)} added to your wallet${d.receipt ? ` (M-Pesa ${d.receipt})` : ""}. Balance ${ksh(d.balance_minor)}.`,
+      topup_rejected: (d: NoticeData) => `Your ${ksh(d.amount_minor)} top-up${d.receipt ? ` (M-Pesa ${d.receipt})` : ""} wasn't added: ${d.reason ?? ""}`,
       fee_refunded: (d: NoticeData) => `The other person cancelled, so your ${ksh(d.amount_minor)} Sojona fee is back in your wallet.`,
       account_warning: (d: NoticeData) => `Warning ${d.level} of ${d.of}: ${d.rule ? enRules[d.rule] : ""} Tap to see what this means.`,
       account_restricted: (d: NoticeData) => `Your account is restricted for ${n(d.days ?? 0, "day")}. “${d.note}” You can appeal.`,
@@ -606,6 +607,17 @@ export const en = {
     bookingPayBothHint: (total: string) => `Up to ${total} from your wallet, only if needed.`,
     feeCharged: (fee: string) => `Sojona fee paid: ${fee}`,
     feeRefunded: (fee: string) => `Sojona fee returned: ${fee}`,
+    sendMoneySteps: (number: string, name: string) =>
+      `1. On M-Pesa, choose Send Money and send the amount to ${number} (${name}).\n2. When the M-Pesa message arrives, type its code below, for example SLK4H7XYZ2.\n3. We check it and add it to your wallet, usually within a few hours.`,
+    sendMoneyTo: "Send to",
+    sentFrom: "Number you sent from",
+    mpesaCode: "M-Pesa code",
+    mpesaCodeHelp: "The 10 letters and numbers at the start of your M-Pesa message.",
+    badCode: "The code has 10 letters and numbers, like SLK4H7XYZ2.",
+    claim: (amount: string) => `I've sent ${amount}`,
+    claimed: "Thanks. We'll check your payment and add it to your wallet. You'll get a message when it's done.",
+    yourClaims: "Your Send Money top-ups",
+    claimStatus: { pending: "Being checked", succeeded: "Added", failed: "Not added", cancelled: "Cancelled" },
   },
   quotes: {
     how: "How to book",
