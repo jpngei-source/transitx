@@ -124,6 +124,9 @@ export default function DriverJourney() {
             <Text style={[type.caption, { color: c.warning, marginBottom: space.sm }]}>
               {t.drive.respondBy(formatKenyaDateTime(p.respond_by, language))}
             </Text>
+            <View style={{ marginBottom: space.sm }}>
+              <Button variant="quiet" label={t.chat.message} onPress={() => router.push({ pathname: "/chat/[booking]", params: { booking: p.booking_id } })} />
+            </View>
             <View style={{ flexDirection: "row", gap: space.sm }}>
               <View style={{ flex: 1 }}>
                 <Button label={t.drive.accept} loading={busy === p.booking_id} disabled={busy !== null} onPress={() => void answer(p.booking_id, true)} />
@@ -141,9 +144,12 @@ export default function DriverJourney() {
           <SectionTitle>{t.drive.passengers}</SectionTitle>
           {confirmed.map((p) => (
             <PassengerCard key={p.booking_id} p={p}>
-              {p.passenger_phone ? (
-                <Button variant="secondary" label={`${t.drive.call} ${displayKenyanPhone(`+${p.passenger_phone}`)}`} onPress={() => void Linking.openURL(`tel:+${p.passenger_phone}`)} />
-              ) : null}
+              <View style={{ gap: space.sm }}>
+                <Button variant="secondary" label={t.chat.message} onPress={() => router.push({ pathname: "/chat/[booking]", params: { booking: p.booking_id } })} />
+                {p.passenger_phone ? (
+                  <Button variant="quiet" label={`${t.drive.call} ${displayKenyanPhone(`+${p.passenger_phone}`)}`} onPress={() => void Linking.openURL(`tel:+${p.passenger_phone}`)} />
+                ) : null}
+              </View>
             </PassengerCard>
           ))}
         </>

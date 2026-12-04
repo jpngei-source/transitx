@@ -1,12 +1,122 @@
-import { EmptyState, Screen } from "../../components/ui";
+import { useCallback, useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { Button, EmptyState, Loading, Notice, Screen } from "../../components/ui";
+import { useAuth } from "../../auth/AuthProvider";
 import { useI18n } from "../../i18n";
+import type { NoticeData, Strings } from "../../i18n/en";
+import { isBackendConfigured, supabase } from "../../lib/supabase";
+import { inboxChanged } from "../../lib/inbox";
+import { formatKenyaDateTime } from "../../lib/rides";
+import { radius, space, type, useColors } from "../../theme/tokens";
 
-// Offers, booking updates and chat arrive with ride sharing in Phase 2.
+type Kind = keyof Strings["inbox"]["kinds"];
+type Notification = { id: string; kind: Kind; booking_id: string | null; journey_id: string | null; data: NoticeData; read_at: string | null; created_at: string };
+
+const ICONS: Record<Kind, keyof typeof Ionicons.glyphMap> = {
+  booking_requested: "hand-left-outline",
+  booking_confirmed: "checkmark-circle-outline",
+  booking_declined: "close-circle-outline",
+  booking_expired: "time-outline",
+  booking_cancelled_by_passenger: "remove-circle-outline",
+  booking_cancelled_by_driver: "remove-circle-outline",
+  new_message: "chatbubble-ellipses-outline",
+};
+
+// Booking requests, answers and new messages, newest first. Tapping one opens what it is about.
 export default function Inbox() {
-  const { t } = useI18n();
+  const c = useColors();
+  const { t, language } = useI18n();
+  const { session } = useAuth();
+  const [items, setItems] = useState<Notification[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!supabase || !session) return;
+    setFailed(false);
+    const { data, error } = await supabase
+      .from("notifications")
+      .select("id, kind, booking_id, journey_id, data, read_at, created_at")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) return setFailed(true);
+    setItems(data as Notification[]);
+  }, [session]);
+
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  const markRead = async (ids: string[] | null) => {
+    await supabase!.rpc("mark_notifications_read", { p_ids: ids });
+    inboxChanged();
+    await load();
+  };
+
+  const open = (n: Notification) => {
+    if (!n.read_at) void markRead([n.id]);
+    if (n.kind === "new_message" && n.booking_id) {
+      router.push({ pathname: "/chat/[booking]", params: { booking: n.booking_id } });
+    } else if (n.journey_id) {
+      router.push(n.data.to === "driver"
+        ? { pathname: "/drive/journey/[id]", params: { id: n.journey_id } }
+        : { pathname: "/travel/ride/[id]", params: { id: n.journey_id } });
+    }
+  };
+
+  if (!session) {
+    return (
+      <Screen title={t.inbox.title}>
+        <EmptyState icon="chatbubbles-outline" title={t.inbox.empty} hint={t.inbox.emptyHint} />
+        {isBackendConfigured ? <Button label={t.account.signIn} onPress={() => router.push("/sign-in")} /> : null}
+      </Screen>
+    );
+  }
+  if (failed) {
+    return (
+      <Screen title={t.inbox.title}>
+        <Notice tone="danger">{t.common.error}</Notice>
+        <Button label={t.common.retry} onPress={() => void load()} />
+      </Screen>
+    );
+  }
+  if (!items) return <Loading />;
+
+  const unread = items.filter((n) => !n.read_at).length;
+
   return (
     <Screen title={t.inbox.title}>
-      <EmptyState icon="chatbubbles-outline" title={t.inbox.empty} hint={t.inbox.emptyHint} />
+      {items.length === 0 ? (
+        <EmptyState icon="chatbubbles-outline" title={t.inbox.empty} hint={t.inbox.emptyHint} />
+      ) : (
+        <>
+          {unread > 0 ? (
+            <View style={{ alignItems: "flex-end", marginTop: -space.md, marginBottom: space.sm }}>
+              <Button variant="quiet" label={t.inbox.markAllRead} onPress={() => void markRead(null)} />
+            </View>
+          ) : null}
+          {items.map((n) => (
+            <Pressable
+              key={n.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${n.read_at ? "" : `${t.inbox.unread}. `}${t.inbox.kinds[n.kind](n.data)}`}
+              onPress={() => open(n)}
+              style={({ pressed }) => ({
+                flexDirection: "row", gap: space.md, padding: space.md, marginBottom: space.sm, borderRadius: radius.md,
+                backgroundColor: n.read_at ? "transparent" : c.brandSoft, opacity: pressed ? 0.8 : 1,
+              })}
+            >
+              <Ionicons name={ICONS[n.kind]} size={22} color={c.brand} style={{ marginTop: 2 }} />
+              <View style={{ flex: 1 }}>
+                <Text style={[type.body, { color: c.text, fontWeight: n.read_at ? "400" : "600" }]}>{t.inbox.kinds[n.kind](n.data)}</Text>
+                <Text style={[type.small, { color: c.textMuted, marginTop: space.xs }]}>
+                  {`${n.data.origin ?? ""}${n.data.destination ? ` → ${n.data.destination}` : ""} · ${formatKenyaDateTime(n.created_at, language)}`}
+                </Text>
+              </View>
+              {!n.read_at ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.brand, marginTop: 8 }} /> : null}
+            </Pressable>
+          ))}
+        </>
+      )}
     </Screen>
   );
 }
