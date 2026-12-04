@@ -43,6 +43,14 @@ const ICONS: Record<Kind, keyof typeof Ionicons.glyphMap> = {
   account_restricted: "lock-closed-outline",
   account_case_closed: "checkmark-circle-outline",
   appeal_decided: "document-text-outline",
+  cargo_requested: "cube-outline",
+  cargo_quote_received: "pricetag-outline",
+  cargo_countered: "swap-horizontal-outline",
+  cargo_agreed: "checkmark-done-outline",
+  cargo_message: "chatbubble-ellipses-outline",
+  cargo_collected: "navigate-outline",
+  cargo_delivered: "star-outline",
+  cargo_cancelled: "remove-circle-outline",
 };
 
 // Booking and ride updates and new messages, newest first. Tapping one opens what it is about.
@@ -77,6 +85,15 @@ export default function Inbox() {
     if (!n.read_at) void markRead([n.id]);
     if (n.kind === "wallet_credited" || n.kind === "fee_refunded") {
       router.push("/wallet");
+    } else if (n.kind === "cargo_message" && n.data.cargo_quote_id) {
+      router.push({ pathname: "/quote-chat/[quote]", params: { quote: n.data.cargo_quote_id, kind: "cargo",
+        name: (n.data.to === "provider" ? n.data.owner_name : n.data.provider_name) ?? "" } });
+    } else if (n.kind === "cargo_requested" || (n.kind === "cargo_countered" && n.data.to === "provider")) {
+      router.push("/drive/cargo");
+    } else if (n.kind.startsWith("cargo_") && n.data.cargo_job_id) {
+      router.push({ pathname: "/cargo/job/[id]", params: { id: n.data.cargo_job_id } });
+    } else if (n.kind.startsWith("cargo_") && n.data.cargo_request_id) {
+      router.push({ pathname: "/cargo/[id]", params: { id: n.data.cargo_request_id } });
     } else if (n.kind === "account_warning" || n.kind === "account_restricted" || n.kind === "account_case_closed" || n.kind === "appeal_decided") {
       router.push("/standing");
     } else if (n.kind === "quote_message" && n.data.quote_id) {

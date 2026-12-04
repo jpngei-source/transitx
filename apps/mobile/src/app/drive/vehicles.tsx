@@ -6,13 +6,19 @@ import { useAuth } from "../../auth/AuthProvider";
 import { useI18n } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { displayPlate, isKenyanPlate, normalisePlate } from "../../lib/rides";
+import { CAPACITY_VEHICLES, GOODS_VEHICLES, parseKg } from "../../lib/cargo";
+import { services } from "../../features";
 import { space, type, useColors } from "../../theme/tokens";
 
-const CATEGORIES = ["saloon", "hatchback", "station_wagon", "suv", "van", "pickup", "motorbike", "tuktuk"] as const;
+const CATEGORIES = ["saloon", "hatchback", "station_wagon", "suv", "van", "pickup", "motorbike", "tuktuk",
+  ...(services.cargo ? GOODS_VEHICLES : [])] as const;
 // Passenger seats each type may carry (a boda boda one, a tuk-tuk up to three).
 const MAX_SEATS: Record<string, number> = { motorbike: 1, tuktuk: 3 };
-type Category = (typeof CATEGORIES)[number];
-type Vehicle = { id: string; category: Category; make: string; model: string; colour: string; plate: string; seats: number; year: number | null; active: boolean };
+type Category = (typeof CATEGORIES)[number] | (typeof GOODS_VEHICLES)[number];
+// Trucks carry goods only, so they take no passenger seats and need a carrying capacity.
+const isGoods = (k: string) => (GOODS_VEHICLES as readonly string[]).includes(k);
+const carries = (k: string) => (CAPACITY_VEHICLES as readonly string[]).includes(k);
+type Vehicle = { id: string; category: Category; make: string; model: string; colour: string; plate: string; seats: number; year: number | null; active: boolean; capacity_kg: number | null };
 
 export default function Vehicles() {
   const c = useColors();
@@ -27,7 +33,7 @@ export default function Vehicles() {
     setFailed(false);
     const { data, error } = await supabase
       .from("vehicles")
-      .select("id, category, make, model, colour, plate, seats, year, active")
+      .select("id, category, make, model, colour, plate, seats, year, active, capacity_kg")
       .eq("owner_id", session.user.id)
       .order("active", { ascending: false })
       .order("created_at");
@@ -67,8 +73,10 @@ export default function Vehicles() {
             <Text style={[type.caption, { color: v.active ? c.success : c.textMuted }]}>{v.active ? t.drive.inUse : t.drive.notInUse}</Text>
           </View>
           <Text style={[type.small, { color: c.textSoft, marginTop: space.xs }]}>
-            {`${displayPlate(v.plate)} · ${t.drive.categories[v.category]} · ${t.drive.seatsCount(v.seats)}${v.year ? ` · ${v.year}` : ""}`}
+            {[displayPlate(v.plate), t.drive.categories[v.category], isGoods(v.category) ? null : t.drive.seatsCount(v.seats),
+              v.capacity_kg ? t.drive.capacityShort(t.cargo.tonnes(v.capacity_kg)) : null, v.year ? String(v.year) : null].filter(Boolean).join(" · ")}
           </Text>
+          {services.cargo && carries(v.category) ? <CapacityEditor vehicle={v} onSaved={load} /> : null}
           <View style={{ marginTop: space.md }}>
             <Button variant="quiet" label={v.active ? t.drive.stopUsing : t.drive.useAgain} onPress={() => void setActive(v, !v.active)} />
           </View>
@@ -77,10 +85,11 @@ export default function Vehicles() {
       {adding ? (
         <AddVehicle
           ownerId={session.user.id}
-          onSaved={async () => {
+          onSaved={async (category) => {
             setAdding(false);
             await load();
-            if (vehicles.length === 0) router.replace("/drive/publish");
+            if (isGoods(category)) router.replace("/drive/cargo");
+            else if (vehicles.length === 0) router.replace("/drive/publish");
           }}
         />
       ) : (
@@ -90,7 +99,7 @@ export default function Vehicles() {
   );
 }
 
-function AddVehicle({ ownerId, onSaved }: { ownerId: string; onSaved: () => void }) {
+function AddVehicle({ ownerId, onSaved }: { ownerId: string; onSaved: (category: Category) => void }) {
   const { t } = useI18n();
   const [category, setCategory] = useState<Category>("saloon");
   const [make, setMake] = useState("");
@@ -99,6 +108,7 @@ function AddVehicle({ ownerId, onSaved }: { ownerId: string; onSaved: () => void
   const [plate, setPlate] = useState("");
   const [seats, setSeats] = useState(3);
   const [year, setYear] = useState("");
+  const [capacity, setCapacity] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -111,6 +121,10 @@ function AddVehicle({ ownerId, onSaved }: { ownerId: string; onSaved: () => void
     if (!isKenyanPlate(plate)) e.plate = t.drive.plateInvalid;
     const y = year.trim() ? Number(year.trim()) : null;
     if (y !== null && (!Number.isInteger(y) || y < 1980 || y > new Date().getFullYear() + 1)) e.year = t.drive.yearInvalid;
+    // Capacity is required for trucks and optional for vans and pick-ups (needed only to carry cargo).
+    const kg = capacity.trim() ? parseKg(capacity) : null;
+    const tooSmall = kg != null && kg < 10;
+    if ((isGoods(category) && kg == null) || (capacity.trim() && kg == null) || tooSmall) e.capacity = t.drive.capacityRequired;
     setErrors(e);
     if (Object.keys(e).length) return;
 
@@ -118,11 +132,11 @@ function AddVehicle({ ownerId, onSaved }: { ownerId: string; onSaved: () => void
     setFailure(null);
     const { error } = await supabase!.from("vehicles").insert({
       owner_id: ownerId, category, make: make.trim(), model: model.trim(), colour: colour.trim(),
-      plate: normalisePlate(plate), seats, year: y,
+      plate: normalisePlate(plate), seats: isGoods(category) ? 1 : seats, year: y, capacity_kg: carries(category) ? kg : null,
     });
     setBusy(false);
     if (error) return setFailure(error.code === "23505" ? t.drive.plateDuplicate : t.common.error);
-    onSaved();
+    onSaved(category);
   };
 
   return (
@@ -141,15 +155,55 @@ function AddVehicle({ ownerId, onSaved }: { ownerId: string; onSaved: () => void
         label={t.drive.plate} placeholder={t.drive.platePlaceholder} help={t.drive.plateHelp} error={errors.plate}
         value={plate} onChangeText={setPlate} autoCapitalize="characters" autoCorrect={false} maxLength={10}
       />
-      <ChipGroup<number>
-        label={t.drive.seats}
-        value={seats}
-        onChange={setSeats}
-        options={Array.from({ length: MAX_SEATS[category] ?? 7 }, (_, i) => ({ value: i + 1, label: String(i + 1) }))}
-      />
+      {isGoods(category) ? null : (
+        <ChipGroup<number>
+          label={t.drive.seats}
+          value={seats}
+          onChange={setSeats}
+          options={Array.from({ length: MAX_SEATS[category] ?? 7 }, (_, i) => ({ value: i + 1, label: String(i + 1) }))}
+        />
+      )}
+      {services.cargo && carries(category) ? (
+        <Field label={t.drive.capacity} help={t.drive.capacityHelp} value={capacity} onChangeText={setCapacity}
+          keyboardType="number-pad" maxLength={5} error={errors.capacity} />
+      ) : null}
       <Field label={t.drive.year} value={year} onChangeText={setYear} keyboardType="number-pad" maxLength={4} error={errors.year} />
       {failure ? <Notice tone="danger">{failure}</Notice> : null}
       <Button label={t.drive.saveVehicle} loading={busy} onPress={() => void save()} />
     </Card>
+  );
+}
+
+// Add or change the carrying capacity of a van, pick-up or truck already on the account.
+function CapacityEditor({ vehicle, onSaved }: { vehicle: Vehicle; onSaved: () => Promise<void> }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState(vehicle.capacity_kg ? String(vehicle.capacity_kg) : "");
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+
+  if (!open) {
+    return vehicle.capacity_kg ? null : (
+      <View style={{ marginTop: space.sm }}>
+        <Button variant="secondary" label={t.drive.setCapacity} onPress={() => setOpen(true)} />
+      </View>
+    );
+  }
+  const save = async () => {
+    const kg = parseKg(value);
+    if (kg == null || kg < 10) return setError(t.drive.capacityRequired);
+    setBusy(true);
+    const { error: e } = await supabase!.from("vehicles").update({ capacity_kg: kg }).eq("id", vehicle.id);
+    setBusy(false);
+    if (e) return setError(t.common.error);
+    setOpen(false);
+    await onSaved();
+  };
+  return (
+    <View style={{ marginTop: space.md }}>
+      <Field label={t.drive.capacity} help={t.drive.capacityHelp} value={value} onChangeText={setValue}
+        keyboardType="number-pad" maxLength={5} error={error} />
+      <Button label={t.drive.setCapacity} loading={busy} onPress={() => void save()} />
+    </View>
   );
 }

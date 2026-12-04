@@ -6,6 +6,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { useI18n } from "../../i18n";
 import type { VehicleClass } from "../../i18n/en";
 import { supabase } from "../../lib/supabase";
+import { GOODS_VEHICLES } from "../../lib/cargo";
 import { space, type, useColors } from "../../theme/tokens";
 
 type Rate = {
@@ -39,7 +40,9 @@ export default function Rates() {
       supabase.from("driver_rates").select("vehicle_class, base_minor, per_km_minor, minimum_minor, waiting_per_min_minor, night_percent, special_note")
         .eq("driver_id", session.user.id),
     ]);
-    const list = [...new Set(((v.data ?? []) as { category: string }[]).map((x) => classOf(x.category)))];
+    // Lorries and trucks carry goods only; their rates are on the Cargo screen.
+    const list = [...new Set(((v.data ?? []) as { category: string }[])
+      .filter((x) => !(GOODS_VEHICLES as readonly string[]).includes(x.category)).map((x) => classOf(x.category)))];
     setClasses(list);
     const saved = (r.data ?? []) as Rate[];
     setDrafts(Object.fromEntries(list.map((cls) => {

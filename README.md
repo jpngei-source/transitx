@@ -87,6 +87,8 @@ Passengers can also **Get quotes**: nearby drivers send prices from their own ra
 
 To keep link-ups on Sojona, the server watches for three patterns over 30 days: quick cancellations after a link-up, repeated haggling that ends without agreement, and attempts to share phone numbers in chat. People get two automatic warnings (Account > Account standing); after that a case opens on the admin site's **Account reviews** page, where only the owner or an administrator can restrict an account, and the person can appeal. **Fees & wallets** also shows income per day and finds any transaction by reference, M-Pesa receipt, phone or name. See [ADR 0010](docs/decisions/0010-abuse-checks-and-appeals.md).
 
+**Cargo** (`supabase/migrations/20261204001500_cargo.sql`, `apps/mobile/src/app/cargo`, `drive/cargo.tsx`): a cargo owner describes the load, where it goes and when it's ready, and up to 10 transporters are told, starting with any who listed a return trip along that route. Transporters (pick-ups, vans, canters, lorries and trailers, with the "carry cargo for hire" checks) set a base and rates, quote from them, and either side can counter. Agreeing locks the price, charges the KSh 10 fee to each side and opens a job with both phone numbers and the plate; the transporter marks it collected, then delivered, and both rate each other. Requests stay open 24 hours. See [ADR 0011](docs/decisions/0011-cargo-quotes-and-return-loads.md).
+
 ## Secrets
 
 All keys live in Supabase Edge Function secrets (see `.env.example` for the names). No secret is ever committed or shipped in an app. The `.env` files are git-ignored.
