@@ -19,8 +19,10 @@ describe("place search", () => {
 
   before(async () => {
     db = await freshDb();
-    // A few places as the GeoNames import adds them.
+    // A few places as the GeoNames import adds them. The real GeoNames rows (loaded by migration)
+    // are removed first so these tests see only their own villages.
     await db.exec(`
+      delete from public.places where geonames_id is not null;
       insert into public.places (country_code, geonames_id, name, region, kind, location, popularity) values
         ('KE', 1, 'Eldama Ravine', 'Baringo', 'town', public.geo_point(0.0518, 35.7197), 5),
         ('KE', 2, 'Kabimoi', 'Baringo', 'village', public.geo_point(0.1100, 35.8000), 1),
