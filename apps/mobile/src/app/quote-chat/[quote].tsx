@@ -20,7 +20,11 @@ export default function QuoteChat() {
   const c = useColors();
   const { t, language } = useI18n();
   const { session } = useAuth();
-  const { quote, name } = useLocalSearchParams<{ quote: string; name?: string }>();
+  const { quote, name, kind } = useLocalSearchParams<{ quote: string; name?: string; kind?: "cargo" }>();
+  // The same chat serves ride quotes and cargo quotes; only the table and function names differ.
+  const names = kind === "cargo"
+    ? { quotes: "cargo_quotes", messages: "cargo_messages", send: "send_cargo_message", read: "mark_cargo_chat_read" }
+    : { quotes: "quotes", messages: "quote_messages", send: "send_quote_message", read: "mark_quote_chat_read" };
   const [header, setHeader] = useState<QuoteInfo | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [failed, setFailed] = useState(false);
@@ -33,15 +37,15 @@ export default function QuoteChat() {
     if (!supabase || !session || !quote) return;
     setFailed(false);
     const [h, m] = await Promise.all([
-      supabase.from("quotes").select("status").eq("id", quote).maybeSingle(),
-      supabase.from("quote_messages").select("id, sender_id, body, created_at, hidden_numbers").eq("quote_id", quote).order("created_at"),
+      supabase.from(names.quotes).select("status").eq("id", quote).maybeSingle(),
+      supabase.from(names.messages).select("id, sender_id, body, created_at, hidden_numbers").eq("quote_id", quote).order("created_at"),
     ]);
     if (h.error || m.error || !h.data) return setFailed(true);
     setHeader(h.data as QuoteInfo);
     setMessages(m.data as Message[]);
-    await supabase.rpc("mark_quote_chat_read", { p_quote: quote });
+    await supabase.rpc(names.read, { p_quote: quote });
     inboxChanged();
-  }, [session, quote]);
+  }, [session, quote, names.quotes, names.messages, names.read]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
@@ -51,22 +55,22 @@ export default function QuoteChat() {
     const client = supabase;
     const channel = client
       .channel(`quote-chat-${quote}`)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "quote_messages", filter: `quote_id=eq.${quote}` },
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: names.messages, filter: `quote_id=eq.${quote}` },
         (payload) => {
           const m = payload.new as Message;
           setMessages((all) => (all.some((x) => x.id === m.id) ? all : [...all, m]));
-          if (m.sender_id !== session?.user.id) void client.rpc("mark_quote_chat_read", { p_quote: quote }).then(() => inboxChanged());
+          if (m.sender_id !== session?.user.id) void client.rpc(names.read, { p_quote: quote }).then(() => inboxChanged());
         })
       .subscribe();
     return () => { void client.removeChannel(channel); };
-  }, [quote, session?.user.id]);
+  }, [quote, session?.user.id, names.messages, names.read]);
 
   const send = async () => {
     const body = draft.trim();
     if (!body || !session) return;
     setSending(true);
     setSendError(false);
-    const { error } = await supabase!.rpc("send_quote_message", { p_quote: quote, p_body: body });
+    const { error } = await supabase!.rpc(names.send, { p_quote: quote, p_body: body });
     setSending(false);
     if (error) return setSendError(true);
     setDraft("");
@@ -89,7 +93,7 @@ export default function QuoteChat() {
       <Stack.Screen options={{ title: name || t.quotes.chat }} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={90}>
         <View style={[styles.trip, { borderBottomColor: c.border, backgroundColor: c.surface }]}>
-          <Text style={[type.small, { color: c.textSoft }]}>{t.quotes.numbersHidden}</Text>
+          <Text style={[type.small, { color: c.textSoft }]}>{kind === "cargo" ? t.cargo.numbersHidden : t.quotes.numbersHidden}</Text>
         </View>
         <FlatList
           ref={list}

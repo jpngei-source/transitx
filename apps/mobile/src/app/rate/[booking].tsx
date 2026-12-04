@@ -13,8 +13,8 @@ export default function RateTrip() {
   const c = useColors();
   const { t } = useI18n();
   const { session } = useAuth();
-  // The same screen rates a shared-ride booking or, with ride=1, an on-demand ride.
-  const { booking, name, ride } = useLocalSearchParams<{ booking: string; name?: string; ride?: string }>();
+  // The same screen rates a shared-ride booking, an on-demand ride (ride=1) or a cargo job (cargo=1).
+  const { booking, name, ride, cargo } = useLocalSearchParams<{ booking: string; name?: string; ride?: string; cargo?: string }>();
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
@@ -27,7 +27,9 @@ export default function RateTrip() {
     setBusy(true);
     setFailure(null);
     const text = comment.trim() || null;
-    const { error } = ride === "1"
+    const { error } = cargo === "1"
+      ? await supabase!.rpc("rate_cargo_job", { p_job: booking, p_stars: stars, p_comment: text })
+      : ride === "1"
       ? await supabase!.rpc("rate_ride", { p_ride: booking, p_stars: stars, p_comment: text })
       : await supabase!.rpc("rate_trip", { p_booking: booking, p_stars: stars, p_comment: text });
     setBusy(false);

@@ -40,6 +40,11 @@ function RootStack() {
       <Stack.Screen name="quotes/[id]" options={{ title: t.quotes.title }} />
       <Stack.Screen name="quote-chat/[quote]" options={{ title: t.quotes.chat }} />
       <Stack.Screen name="drive/rates" options={{ title: t.quotes.myPrices }} />
+      <Stack.Screen name="cargo/index" options={{ title: t.cargo.myCargo }} />
+      <Stack.Screen name="cargo/new" options={{ title: t.cargo.send }} />
+      <Stack.Screen name="cargo/[id]" options={{ title: t.cargo.prices }} />
+      <Stack.Screen name="cargo/job/[id]" options={{ title: t.cargo.jobTitle }} />
+      <Stack.Screen name="drive/cargo" options={{ title: t.cargo.driveTitle }} />
     </Stack>
   );
 }
