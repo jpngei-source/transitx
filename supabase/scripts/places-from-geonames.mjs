@@ -6,7 +6,7 @@
 //   https://download.geonames.org/export/dump/admin1CodesASCII.txt (county names)
 //
 // Run:  node supabase/scripts/places-from-geonames.mjs <folder with KE.txt and admin1CodesASCII.txt>
-// It writes supabase/migrations/20261204001800_places_kenya_gazetteer.sql. Running it again with a
+// It writes supabase/migrations/20261204002100_places_kenya_gazetteer.sql. Running it again with a
 // newer download gives a file that only adds places not loaded before (matched by GeoNames id).
 
 import { readFileSync, writeFileSync } from "node:fs";
@@ -17,7 +17,7 @@ if (!dir) {
   console.error("Usage: node supabase/scripts/places-from-geonames.mjs <folder>");
   process.exit(1);
 }
-const out = new URL("../migrations/20261204001800_places_kenya_gazetteer.sql", import.meta.url);
+const out = new URL("../migrations/20261204002100_places_kenya_gazetteer.sql", import.meta.url);
 
 // Populated places only: towns and villages (PPL*), the capital and county seats, and named
 // parts of towns (PPLX, shown as areas). Abandoned, destroyed and historical places are left out.

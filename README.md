@@ -95,7 +95,7 @@ To keep link-ups on Sojona, the server watches for three patterns over 30 days: 
 
 Pickers search every town, centre and village in Kenya, nearest to the person first (`search_places`). The hand-picked main towns and Nairobi areas in `20261204000600_places.sql` load on the phone for instant suggestions; the rest come from the server as people type.
 
-The full list comes from [GeoNames](https://www.geonames.org) and is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). To refresh it, download `KE.zip` (unzip to `KE.txt`) and `admin1CodesASCII.txt` from https://download.geonames.org/export/dump/ into one folder, then run `node supabase/scripts/places-from-geonames.mjs <folder>`. It rewrites `20261204001800_places_kenya_gazetteer.sql`; for a later refresh, rename the output to a new migration so already-loaded places are skipped by GeoNames id.
+The full list comes from [GeoNames](https://www.geonames.org) and is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). To refresh it, download `KE.zip` (unzip to `KE.txt`) and `admin1CodesASCII.txt` from https://download.geonames.org/export/dump/ into one folder, then run `node supabase/scripts/places-from-geonames.mjs <folder>`. It rewrites `20261204002100_places_kenya_gazetteer.sql`; for a later refresh, rename the output to a new migration so already-loaded places are skipped by GeoNames id.
 
 ## Secrets
 
