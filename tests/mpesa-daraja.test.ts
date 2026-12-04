@@ -270,3 +270,38 @@ test("configuration is validated", () => {
   assert.throws(() => new DarajaProvider({ ...cfg, consumerKey: "" }), /consumerKey/);
   assert.throws(() => new DarajaProvider({ ...cfg, callbackUrl: "http://insecure.example" }), /HTTPS/);
 });
+
+test("a Buy Goods till is signed with the store number and paid to the till number", async () => {
+  const { fn, calls } = mockFetch([tokenOk, { body: { CheckoutRequestID: "ws_CO_2", ResponseCode: "0" } }]);
+  const p = new DarajaProvider({
+    ...cfg, shortCode: "1516350", receiver: "1480838", transactionType: "CustomerBuyGoodsOnline", fetchFn: fn,
+  });
+  await p.collect({ intentId: "1", amount: 200, currency: "KES", payerPhone: "0712345678", reference: "r", description: "d" });
+  const sent = JSON.parse(String(calls[1].init?.body));
+  assert.equal(sent.BusinessShortCode, "1516350");
+  assert.equal(sent.Password, btoa("1516350test-passkey20261202073005"));
+  assert.equal(sent.TransactionType, "CustomerBuyGoodsOnline");
+  assert.equal(sent.PartyB, "1480838", "money goes to the till, not the store number");
+});
+
+test("server settings choose paybill or till", async () => {
+  const { darajaPayee } = await import("../supabase/functions/_shared/payments/config.ts");
+  const g = globalThis as unknown as { Deno?: { env: { get(k: string): string | undefined } } };
+  const saved = g.Deno;
+  const withEnv = (env: Record<string, string>) => {
+    g.Deno = { env: { get: (k) => env[k] } };
+    return darajaPayee();
+  };
+  try {
+    assert.deepEqual(withEnv({}), { receiver: undefined, transactionType: "CustomerPayBillOnline" });
+    assert.deepEqual(withEnv({ MPESA_TRANSACTION_TYPE: "CustomerPayBillOnline", MPESA_TILL_NUMBER: "" }),
+      { receiver: undefined, transactionType: "CustomerPayBillOnline" }, "existing paybill setups keep working");
+    assert.deepEqual(withEnv({ MPESA_TILL_NUMBER: " 1480838 " }),
+      { receiver: "1480838", transactionType: "CustomerBuyGoodsOnline" });
+    assert.throws(() => withEnv({ MPESA_TILL_NUMBER: "1480838", MPESA_TRANSACTION_TYPE: "CustomerPayBillOnline" }), /Buy ?Goods/);
+    assert.throws(() => withEnv({ MPESA_TILL_NUMBER: "0117815535" }), /5 to 7 digits/, "a phone number is not a till");
+    assert.throws(() => withEnv({ MPESA_TRANSACTION_TYPE: "Paybill" }), /must be/);
+  } finally {
+    g.Deno = saved;
+  }
+});

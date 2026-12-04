@@ -23,8 +23,16 @@ export interface DarajaConfig {
   environment: DarajaEnvironment;
   consumerKey: string;
   consumerSecret: string;
-  /** Paybill or till (Business) short code. Sandbox: Safaricom's published test short code. */
+  /**
+   * Business short code that signs the request (for a till, the store number).
+   * Sandbox: Safaricom's published test short code.
+   */
   shortCode: string;
+  /**
+   * Where the money goes. A paybill receives at its own short code, so this defaults to `shortCode`;
+   * a Buy Goods till receives at its till number, which differs from its store number.
+   */
+  receiver?: string;
   /** Lipa Na M-Pesa Online passkey issued with the short code. */
   passkey: string;
   /** Public HTTPS URL of the mpesa-callback function, including its secret path token. */
@@ -170,7 +178,7 @@ export class DarajaProvider implements PaymentProvider {
       TransactionType: this.cfg.transactionType ?? "CustomerPayBillOnline",
       Amount: req.amount,
       PartyA: phone,
-      PartyB: this.cfg.shortCode,
+      PartyB: this.cfg.receiver ?? this.cfg.shortCode,
       PhoneNumber: phone,
       CallBackURL: this.cfg.callbackUrl,
       AccountReference: req.reference.slice(0, 12),
