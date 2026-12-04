@@ -32,6 +32,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1
 .muted { color: var(--ink-soft); }
 .small { font-size: 13px; }
 .error { color: var(--danger); background: var(--danger-soft); padding: 10px 12px; border-radius: 8px; margin: 8px 0; }
+p.success { color: var(--success); background: var(--success-soft); padding: 10px 12px; border-radius: 8px; margin: 8px 0; }
 .notice { background: var(--brand-soft); padding: 12px 14px; border-radius: 8px; margin: 0 0 16px; }
 
 .btn {

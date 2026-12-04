@@ -94,3 +94,35 @@ export async function topUpStatus(intentId: string): Promise<"pending" | "succee
   const { data } = await supabase.from("payment_intents").select("status").eq("id", intentId).maybeSingle();
   return (data?.status as "pending" | "succeeded" | "failed" | "cancelled" | undefined) ?? null;
 }
+
+export type SendMoneyDetails = { enabled: boolean; number: string | null; name: string | null };
+export type SendMoneyClaim = {
+  id: string; amount_minor: number; code: string; status: "pending" | "succeeded" | "failed" | "cancelled"; detail: string | null; created_at: string;
+};
+
+/** Where to Send Money for a top-up, while the owner has it switched on. */
+export async function sendMoneyDetails(): Promise<SendMoneyDetails> {
+  if (!supabase) return { enabled: false, number: null, name: null };
+  const { data } = await supabase.rpc("send_money_details");
+  const row = (data as SendMoneyDetails[] | null)?.[0];
+  return row ?? { enabled: false, number: null, name: null };
+}
+
+/** Tells Sojona about money sent by M-Pesa Send Money. An administrator checks it before it is credited. */
+export async function claimSendMoney(amountShillings: number, code: string, phone: string): Promise<void> {
+  if (!supabase) throw new TopUpError("", 0);
+  const { error } = await supabase.rpc("claim_send_money_topup", { p_amount: amountShillings, p_code: code, p_phone: phone });
+  if (error) throw new TopUpError(error.message, 400);
+}
+
+export async function mySendMoneyClaims(): Promise<SendMoneyClaim[]> {
+  if (!supabase) return [];
+  const { data } = await supabase.rpc("my_send_money_topups");
+  return ((data as SendMoneyClaim[] | null) ?? []).map((c) => ({ ...c, amount_minor: Number(c.amount_minor) }));
+}
+
+/** M-Pesa transaction codes are 10 letters and numbers; people often type them in lower case or with spaces. */
+export function cleanMpesaCode(input: string): string | null {
+  const code = input.replace(/\s+/g, "").toUpperCase();
+  return /^[A-Z0-9]{10}$/.test(code) ? code : null;
+}
