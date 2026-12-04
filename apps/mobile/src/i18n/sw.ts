@@ -1,5 +1,5 @@
 // Kiswahili. To be reviewed by a native speaker before public launch.
-import type { Strings } from "./en";
+import type { NoticeData, Strings } from "./en";
 
 export const sw: Strings = {
   tabs: { home: "Nyumbani", trips: "Safari", inbox: "Ujumbe", account: "Akaunti" },
@@ -89,7 +89,38 @@ export const sw: Strings = {
     asDriver: "Unaendesha",
     findRide: "Tafuta safari",
   },
-  inbox: { title: "Ujumbe", empty: "Bado hakuna kitu hapa", emptyHint: "Ofa, taarifa za safari na ujumbe zitaonekana hapa." },
+  inbox: {
+    title: "Ujumbe",
+    empty: "Bado hakuna kitu hapa",
+    emptyHint: "Maombi ya viti, majibu na ujumbe vitaonekana hapa.",
+    markAllRead: "Weka zote kuwa zimesomwa",
+    unread: "Hazijasomwa",
+    seats: (k: number) => (k === 1 ? "kiti 1" : `viti ${k}`),
+    kinds: {
+      booking_requested: (d: NoticeData) => `${d.passenger_name} ameomba ${d.seats === 1 ? "kiti 1" : `viti ${d.seats}`} kutoka ${d.pickup} hadi ${d.dropoff}.`,
+      booking_confirmed: (d: NoticeData) => `${d.driver_name} amethibitisha kiti chako kutoka ${d.pickup} hadi ${d.dropoff}.`,
+      booking_declined: (d: NoticeData) => `${d.driver_name} hawezi kukupeleka ${d.dropoff} wakati huu.${d.reason ? ` “${d.reason}”` : ""}`,
+      booking_expired: (d: NoticeData) =>
+        d.to === "driver"
+          ? `Ombi la ${d.passenger_name} limeisha muda kabla hujajibu.`
+          : `Ombi lako kwenda ${d.dropoff} limeisha muda: ${d.driver_name} hakujibu kwa wakati. Jaribu safari nyingine.`,
+      booking_cancelled_by_passenger: (d: NoticeData) => `${d.passenger_name} ameghairi nafasi yake.${d.reason ? ` “${d.reason}”` : ""}`,
+      booking_cancelled_by_driver: (d: NoticeData) => `${d.driver_name} ameghairi safari ya kwenda ${d.dropoff}.${d.reason ? ` “${d.reason}”` : ""}`,
+      new_message: (d: NoticeData) => `${d.sender_name}: ${d.preview}`,
+    },
+  },
+  chat: {
+    title: "Ujumbe",
+    placeholder: "Andika ujumbe",
+    send: "Tuma",
+    empty: "Bado hakuna ujumbe. Kubalianeni mahali pa kukutana na chochote dereva anapaswa kujua.",
+    closed: "Nafasi hii haitumiki tena, kwa hivyo mazungumzo yamefungwa.",
+    safety: "Kuwa mstaarabu na shiriki tu kinachohitajika kwa safari.",
+    message: "Ujumbe",
+    messageDriver: "Mtumie dereva ujumbe",
+    you: "Wewe",
+    failed: "Haukutumwa. Angalia mtandao wako kisha ujaribu tena.",
+  },
   account: {
     title: "Akaunti",
     signedOutTitle: "Jiunge na TransitX",

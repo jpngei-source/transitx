@@ -32,6 +32,8 @@ The full implementation plan is in the project's TransitX Implementation Plan do
 
 **Travel: finding and requesting a ride** (`apps/mobile/src/app/travel`, Trips tab): passengers search by from, to, day, part of the day and seats; results come from `search_journeys`, best match first, and can be sorted by price or time; the ride page shows the driver, car and notes, and sends a seat request that is safe to retry. Trips lists the person's requests and bookings with their status, and the journeys they drive. The plate and the driver's number appear once the driver confirms.
 
+**Inbox and chat** (`supabase/migrations/20261204000700_inbox_and_chat.sql`, Inbox tab, `apps/mobile/src/app/chat`): the database writes a notification whenever a booking is requested, answered, expires or is cancelled, and when a message arrives; the app shows them in the reader's language with an unread count on the Inbox tab. Each booking has a chat that only its passenger and driver can read, open while the booking is live, with new messages arriving through Supabase Realtime. Phone push notifications come later.
+
 **Making yourself the platform owner** is a one-time step run in the Supabase dashboard's SQL Editor: `supabase/scripts/set-platform-owner.sql`. The app and admin site can never set or change the owner.
 
 

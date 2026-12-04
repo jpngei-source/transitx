@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { Alert, Linking, Platform, Text, View } from "react-native";
-import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Button, Card, ChipGroup, Field, Loading, Notice, Screen, SectionTitle, TrustBadgeChip } from "../../../components/ui";
 import { useAuth, type TrustBadge } from "../../../auth/AuthProvider";
 import { useI18n } from "../../../i18n";
@@ -159,6 +159,9 @@ export default function Ride() {
           </Card>
           {live ? (
             <View style={{ marginTop: space.lg }}>
+              <View style={{ marginBottom: space.md }}>
+                <Button variant="secondary" label={t.chat.messageDriver} onPress={() => router.push({ pathname: "/chat/[booking]", params: { booking: booking.id } })} />
+              </View>
               <Notice>{t.travel.payNote(formatMoney(booking.total_minor, booking.currency))}</Notice>
               {failure ? <Notice tone="danger">{failure}</Notice> : null}
               <Button variant="quiet" label={t.travel.cancelRequest} loading={busy} onPress={cancel} />

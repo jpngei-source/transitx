@@ -1,3 +1,10 @@
+/** What a notification carries, written by the database (see the inbox migration). */
+export type NoticeData = {
+  to?: "driver" | "passenger"; passenger_name?: string; driver_name?: string; sender_name?: string; preview?: string;
+  pickup?: string; dropoff?: string; origin?: string; destination?: string; seats?: number; reason?: string | null;
+};
+const n = (count: number | undefined, word: string) => `${count ?? 1} ${word}${count === 1 || count === undefined ? "" : "s"}`;
+
 export const en = {
   tabs: { home: "Home", trips: "Trips", inbox: "Inbox", account: "Account" },
   modes: { travel: "Travel", provide: "Drive & Earn" },
@@ -86,7 +93,38 @@ export const en = {
     asDriver: "You're driving",
     findRide: "Find a ride",
   },
-  inbox: { title: "Inbox", empty: "Nothing here yet", emptyHint: "Offers, booking updates and messages will appear here." },
+  inbox: {
+    title: "Inbox",
+    empty: "Nothing here yet",
+    emptyHint: "Booking requests, answers and messages will appear here.",
+    markAllRead: "Mark all as read",
+    unread: "Unread",
+    seats: (n: number) => (n === 1 ? "1 seat" : `${n} seats`),
+    kinds: {
+      booking_requested: (d: NoticeData) => `${d.passenger_name} asked for ${n(d.seats, "seat")} from ${d.pickup} to ${d.dropoff}.`,
+      booking_confirmed: (d: NoticeData) => `${d.driver_name} confirmed your seat from ${d.pickup} to ${d.dropoff}.`,
+      booking_declined: (d: NoticeData) => `${d.driver_name} can't take you to ${d.dropoff} this time.${d.reason ? ` “${d.reason}”` : ""}`,
+      booking_expired: (d: NoticeData) =>
+        d.to === "driver"
+          ? `${d.passenger_name}'s request expired before you answered.`
+          : `Your request to ${d.dropoff} expired: ${d.driver_name} didn't answer in time. Try another ride.`,
+      booking_cancelled_by_passenger: (d: NoticeData) => `${d.passenger_name} cancelled their booking.${d.reason ? ` “${d.reason}”` : ""}`,
+      booking_cancelled_by_driver: (d: NoticeData) => `${d.driver_name} cancelled the ride to ${d.dropoff}.${d.reason ? ` “${d.reason}”` : ""}`,
+      new_message: (d: NoticeData) => `${d.sender_name}: ${d.preview}`,
+    },
+  },
+  chat: {
+    title: "Messages",
+    placeholder: "Write a message",
+    send: "Send",
+    empty: "No messages yet. Agree where to meet and anything the driver should know.",
+    closed: "This booking is no longer active, so the conversation is closed.",
+    safety: "Keep it friendly and only share what's needed for the trip.",
+    message: "Message",
+    messageDriver: "Message the driver",
+    you: "You",
+    failed: "Not sent. Check your connection and try again.",
+  },
   account: {
     title: "Account",
     signedOutTitle: "Join TransitX",
