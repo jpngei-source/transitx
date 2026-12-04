@@ -1,7 +1,13 @@
 // Kiswahili. To be reviewed by a native speaker before public launch.
-import type { NoticeData, Strings, TripText, VehicleClass } from "./en";
+import type { AbuseRule, NoticeData, Strings, TripText, VehicleClass } from "./en";
 
 const ksh = (minor?: number) => `KSh ${Math.round((minor ?? 0) / 100).toLocaleString("en-KE")}`;
+
+const swRules: Record<AbuseRule, string> = {
+  cancel_after_reveal: "Kughairi muda mfupi baada ya kuunganishwa, nambari ya mtu mwingine ikishaonyeshwa.",
+  abandoned_negotiation: "Kujadiliana bei na mtu yule yule kisha kuacha, tena na tena.",
+  number_share: "Kujaribu kutuma nambari ya simu kwenye gumzo kabla ya kuunganishwa.",
+};
 
 export const sw: Strings = {
   tabs: { home: "Nyumbani", trips: "Safari", inbox: "Ujumbe", account: "Akaunti" },
@@ -146,6 +152,10 @@ export const sw: Strings = {
         d.to === "driver" ? `${d.passenger_name} ametoa ${ksh(d.price_minor)} kwa kiti hadi ${d.dropoff}.` : `${d.driver_name} anaomba ${ksh(d.price_minor)} kwa kiti. Kubali au toa bei nyingine.`,
       wallet_credited: (d: NoticeData) => `${ksh(d.amount_minor)} zimeongezwa kwenye pochi yako${d.receipt ? ` (M-Pesa ${d.receipt})` : ""}. Salio ${ksh(d.balance_minor)}.`,
       fee_refunded: (d: NoticeData) => `Mtu mwingine ameghairi, kwa hivyo ada yako ya Sojona ya ${ksh(d.amount_minor)} imerudishwa kwenye pochi yako.`,
+      account_warning: (d: NoticeData) => `Onyo ${d.level} kati ya ${d.of}: ${d.rule ? swRules[d.rule] : ""} Gusa uone maana yake.`,
+      account_restricted: (d: NoticeData) => `Akaunti yako imezuiwa kwa siku ${d.days ?? 0}. “${d.note}” Unaweza kukata rufaa.`,
+      account_case_closed: (d: NoticeData) => `Msimamizi ameangalia akaunti yako na hakuchukua hatua. “${d.note}”`,
+      appeal_decided: (d: NoticeData) => d.overturned ? `Rufaa yako imekubaliwa na kizuizi kimeondolewa. “${d.note}”` : `Rufaa yako imeangaliwa na kizuizi kinabaki. “${d.note}”`,
       sos_raised: (d: NoticeData) =>
         `SOS kutoka kwa ${d.name}${d.role ? `, ${d.role === "driver" ? "dereva" : "abiria"}` : ""}${d.phone ? ` (0${d.phone.slice(3)})` : ""}. Mpigie sasa.`,
     },
@@ -174,6 +184,10 @@ export const sw: Strings = {
     contactsHint: "Watu wa kutumia ujumbe jambo likienda vibaya safarini",
     wallet: "Pochi",
     walletHint: (balance: string) => `Salio ${balance} · ongeza kwa M-Pesa`,
+    standing: "Hali ya akaunti",
+    standingHint: "Maonyo, vizuizi na rufaa",
+    standingWarned: (count: number) => `Maonyo ${count} katika siku 90 zilizopita`,
+    standingRestricted: "Imezuiwa. Gusa uone sababu au ukate rufaa",
     language: "Lugha",
     mode: "Hali ya programu",
     signOut: "Toka",
@@ -611,6 +625,37 @@ export const sw: Strings = {
     seatOfferFromPassenger: (name: string, p: string) => `${name} anatoa ${p} kwa kiti.`,
     seatOfferWaiting: (p: string) => `Umeomba ${p} kwa kiti. Tunasubiri abiria.`,
     counterPerSeat: "Bei yako kwa kiti",
+  },
+  standing: {
+    title: "Hali ya akaunti",
+    good: "Akaunti yako iko katika hali nzuri",
+    goodHint: "Asante kwa kuweka safari kwenye Sojona. Hakuna kinachohitaji umakini wako.",
+    why: "Sojona ni bure hadi mtakapounganishwa, kisha kila upande unalipa ada ndogo. Ukaguzi huu unaweka hilo kuwa la haki kwa madereva na abiria wanaofuata kanuni. Unahesabu mienendo tu, si unachoandika.",
+    rulesTitle: "Tunachoangalia (kwa siku 30)",
+    rules: swRules,
+    ruleLimits: ["Kughairi haraka mara 3", "Mara 5 na mtu yule yule", "Majaribio 3"],
+    steps: "Mara mbili za kwanza unapata onyo hapa. Baada ya hapo msimamizi anaangalia akaunti yako na anaweza kuizuia kwa siku chache. Unaweza kukata rufaa dhidi ya kizuizi chochote.",
+    warningsTitle: "Maonyo yako",
+    warning: (level: number, of: number) => `Onyo ${level} kati ya ${of}`,
+    underReview: "Msimamizi anaangalia akaunti yako",
+    underReviewHint: "Hakuna kilichozuiwa. Utapata ujumbe akiamua.",
+    restricted: (until: string) => `Imezuiwa hadi ${until}`,
+    restrictedHint: "Huwezi kuomba safari au bei, kuwa mtandaoni, au kuunganishwa hadi wakati huo. Safari zinazoendelea, pochi yako na ujumbe bado vinafanya kazi.",
+    lifted: "Kizuizi kimeondolewa",
+    dismissed: "Imeangaliwa, hakuna hatua",
+    adminNote: (note: string) => `Maelezo ya msimamizi: “${note}”`,
+    appealTitle: "Rufaa",
+    appealHelp: "Tueleze kilichotokea, kwa herufi 10 hadi 1,000. Mtu tofauti na aliyeamua atajibu.",
+    appealLabel: "Kilichotokea",
+    appealSend: "Tuma rufaa",
+    appealTooShort: "Andika angalau herufi 10.",
+    appealSent: "Rufaa imetumwa. Utapata jibu kwenye ujumbe wako.",
+    appealPending: "Rufaa yako inasubiri jibu",
+    appealUpheld: "Rufaa yako imeangaliwa na kizuizi kinabaki",
+    appealOverturned: "Rufaa yako imekubaliwa",
+    appealNote: (note: string) => `Jibu: “${note}”`,
+    restrictedError: "Akaunti yako imezuiwa kwa sasa.",
+    seeStanding: "Angalia hali ya akaunti",
   },
   common: {
     loading: "Inapakia…",

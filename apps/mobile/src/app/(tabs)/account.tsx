@@ -7,6 +7,7 @@ import { isBackendConfigured } from "../../lib/supabase";
 import { displayKenyanPhone } from "../../lib/phone";
 import { formatMoney } from "../../lib/rides";
 import { useWallet } from "../../lib/wallet";
+import { restrictedNow, useStanding } from "../../lib/standing";
 import { space, type, useColors } from "../../theme/tokens";
 
 export default function Account() {
@@ -14,6 +15,7 @@ export default function Account() {
   const { t, language, setLanguage } = useI18n();
   const { session, profile, badge, mode, setMode, updateProfile, signOut } = useAuth();
   const { wallet } = useWallet(session?.user.id ?? null);
+  const { standing } = useStanding(session?.user.id ?? null);
 
   const chooseLanguage = (l: Language) => {
     setLanguage(l);
@@ -48,6 +50,15 @@ export default function Account() {
           label={t.account.wallet}
           hint={wallet ? t.account.walletHint(formatMoney(wallet.balance_minor, wallet.currency)) : undefined}
           onPress={() => router.push("/wallet")}
+        />
+      ) : null}
+      {session ? (
+        <Row
+          icon={restrictedNow(standing) ? "lock-closed-outline" : standing?.warnings.length ? "alert-circle-outline" : "ribbon-outline"}
+          label={t.account.standing}
+          hint={restrictedNow(standing) ? t.account.standingRestricted
+            : standing?.warnings.length ? t.account.standingWarned(standing.warnings.length) : t.account.standingHint}
+          onPress={() => router.push("/standing")}
         />
       ) : null}
       {session ? (

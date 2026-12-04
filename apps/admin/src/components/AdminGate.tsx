@@ -221,6 +221,7 @@ function Shell({ admin, onSignOut, children }: { admin: Admin; onSignOut: () => 
           <Link href="/safety/">Safety alerts</Link>
           <Link href="/fares/">Fares</Link>
           <Link href="/wallets/">Fees &amp; wallets</Link>
+          <Link href="/accounts/">Account reviews</Link>
           <Link href="/sign-in-codes/">Sign-in codes</Link>
           {canAudit ? <Link href="/audit/">Audit log</Link> : null}
           {isOwner ? <Link href="/admins/">Administrators</Link> : null}

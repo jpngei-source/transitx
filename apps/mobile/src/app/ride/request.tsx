@@ -14,6 +14,7 @@ import { minutes, type Quote } from "../../lib/ondemand";
 import { useWallet } from "../../lib/wallet";
 import { CLASS_ART, VehicleArt } from "../../components/VehicleArt";
 import { radius, space, type, useColors } from "../../theme/tokens";
+import { isRestricted } from "../../lib/fees";
 
 // Request a taxi, boda boda or tuk-tuk now: where from, where to, then a fixed fare for each type.
 export default function RequestRide() {
@@ -186,6 +187,7 @@ export default function RequestRide() {
         </View>
       ) : null}
       {failure ? <Notice tone="danger">{failure}</Notice> : null}
+      {failure && isRestricted(failure) ? <Button variant="quiet" label={t.standing.seeStanding} onPress={() => router.push("/standing")} /> : null}
       {chosen ? (
         <Button label={how === "quick"
             ? t.ondemand.request(t.ondemand.classes[chosen.vehicle_class], formatMoney(chosen.fare_minor, chosen.currency))

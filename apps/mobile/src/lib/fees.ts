@@ -13,3 +13,18 @@ export function parseShillings(text: string): number | null {
   if (!/^\d{1,6}$/.test(clean)) return null;
   return Number(clean);
 }
+
+/**
+ * Whether a failure means the account is restricted (see the abuse checks migration). The database
+ * sends hint "restricted"; screens that kept only the message can pass that instead.
+ */
+export function isRestricted(error: { hint?: string | null; message?: string | null } | string | null | undefined): boolean {
+  if (!error) return false;
+  if (typeof error === "string") return /account is restricted/i.test(error);
+  return error.hint === "restricted" || /account is restricted/i.test(error.message ?? "");
+}
+
+/** Restricted right now: a restriction whose end is still ahead. */
+export function restrictedNow(s: { case_status: string | null; restricted_until: string | null } | null, now = Date.now()): boolean {
+  return !!s && s.case_status === "restricted" && !!s.restricted_until && new Date(s.restricted_until).getTime() > now;
+}

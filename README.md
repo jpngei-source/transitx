@@ -85,6 +85,8 @@ Sojona charges a small fixed fee from each side when a passenger and a driver li
 
 Passengers can also **Get quotes**: nearby drivers send prices from their own rates (Drive & Earn > My prices), either side can counter (every offer is kept), and accepting locks the price, charges the fee and starts the ride. Chat before agreement hides phone numbers. Shared-ride passengers can offer a seat price within the cost-sharing range. See [ADR 0009](docs/decisions/0009-quotes-and-negotiation.md).
 
+To keep link-ups on Sojona, the server watches for three patterns over 30 days: quick cancellations after a link-up, repeated haggling that ends without agreement, and attempts to share phone numbers in chat. People get two automatic warnings (Account > Account standing); after that a case opens on the admin site's **Account reviews** page, where only the owner or an administrator can restrict an account, and the person can appeal. **Fees & wallets** also shows income per day and finds any transaction by reference, M-Pesa receipt, phone or name. See [ADR 0010](docs/decisions/0010-abuse-checks-and-appeals.md).
+
 ## Secrets
 
 All keys live in Supabase Edge Function secrets (see `.env.example` for the names). No secret is ever committed or shipped in an app. The `.env` files are git-ignored.

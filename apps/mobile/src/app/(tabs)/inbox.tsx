@@ -39,6 +39,10 @@ const ICONS: Record<Kind, keyof typeof Ionicons.glyphMap> = {
   quote_agreed: "checkmark-done-outline",
   quote_message: "chatbubble-ellipses-outline",
   seat_price_offered: "swap-horizontal-outline",
+  account_warning: "alert-circle-outline",
+  account_restricted: "lock-closed-outline",
+  account_case_closed: "checkmark-circle-outline",
+  appeal_decided: "document-text-outline",
 };
 
 // Booking and ride updates and new messages, newest first. Tapping one opens what it is about.
@@ -73,6 +77,8 @@ export default function Inbox() {
     if (!n.read_at) void markRead([n.id]);
     if (n.kind === "wallet_credited" || n.kind === "fee_refunded") {
       router.push("/wallet");
+    } else if (n.kind === "account_warning" || n.kind === "account_restricted" || n.kind === "account_case_closed" || n.kind === "appeal_decided") {
+      router.push("/standing");
     } else if (n.kind === "quote_message" && n.data.quote_id) {
       router.push({ pathname: "/quote-chat/[quote]", params: { quote: n.data.quote_id,
         name: (n.data.to === "driver" ? n.data.passenger_name : n.data.driver_name) ?? "" } });
