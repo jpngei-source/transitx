@@ -1,27 +1,43 @@
-import { useState } from "react";
-import { Pressable, Text } from "react-native";
+import { useEffect, useState } from "react";
+import { Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
-import { Button, Field, Notice, Screen } from "../components/ui";
-import { PLACEHOLDER_NAME, useAuth } from "../auth/AuthProvider";
+import { Button, Field, Notice, Screen, Segmented } from "../components/ui";
+import { CodeError, PLACEHOLDER_NAME, useAuth, type CodeChannel } from "../auth/AuthProvider";
 import { useI18n } from "../i18n";
 import { isBackendConfigured } from "../lib/supabase";
-import { displayKenyanPhone, toKenyanE164 } from "../lib/phone";
+import { toKenyanE164 } from "../lib/phone";
 import { space, type, useColors } from "../theme/tokens";
 
-type Step = "phone" | "code" | "name";
+type Step = "contact" | "code" | "name";
 
-// Sign-up and sign-in are the same flow: phone number, 6-digit code, then a name for new users.
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+// Sign-up and sign-in are the same flow: email or phone, a 6-digit code, then a name for new users.
+// Email is offered first because it costs nothing to send; SMS is there for anyone who prefers it.
 export default function SignIn() {
   const c = useColors();
   const { t } = useI18n();
   const { sendCode, verifyCode, updateProfile } = useAuth();
-  const [step, setStep] = useState<Step>("phone");
+  const [step, setStep] = useState<Step>("contact");
+  const [channel, setChannel] = useState<CodeChannel>("email");
+  const [emailInput, setEmailInput] = useState("");
   const [phoneInput, setPhoneInput] = useState("");
-  const [phone, setPhone] = useState<string | null>(null);
+  const [destination, setDestination] = useState<string | null>(null);
+  const [sent, setSent] = useState<{ to: string; minutes: number } | null>(null);
+  const [resendAt, setResendAt] = useState(0);
+  const [now, setNow] = useState(Date.now());
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+
+  // Ticks once a second while the resend countdown runs.
+  useEffect(() => {
+    if (step !== "code" || resendAt <= Date.now()) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [step, resendAt]);
 
   if (!isBackendConfigured) {
     return (
@@ -34,30 +50,50 @@ export default function SignIn() {
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError(null);
+    setInfo(null);
     try {
       await fn();
     } catch (e) {
-      const message = e instanceof Error && e.message && e.message !== "backend-missing" ? e.message : t.common.error;
-      setError(message);
+      if (e instanceof CodeError) {
+        if (e.retryAfter) setResendAt(Date.now() + e.retryAfter * 1000);
+        setError(e.message || t.common.error);
+      } else {
+        const message = e instanceof Error && e.message && e.message !== "backend-missing" ? e.message : t.common.error;
+        setError(message);
+      }
     } finally {
       setBusy(false);
     }
   };
 
-  const submitPhone = () => {
-    const e164 = toKenyanE164(phoneInput);
-    if (!e164) return setError(t.signIn.invalidPhone);
-    void run(async () => {
-      await sendCode(e164);
-      setPhone(e164);
+  const send = (to: string, again = false) =>
+    run(async () => {
+      const r = await sendCode(channel, to);
+      setDestination(to);
+      setSent({ to: r.sentTo, minutes: Math.max(1, Math.round(r.expiresIn / 60)) });
+      setResendAt(Date.now() + r.resendIn * 1000);
+      setNow(Date.now());
+      setCode("");
       setStep("code");
+      if (again) setInfo(t.signIn.resent);
     });
+
+  const submitContact = () => {
+    if (channel === "email") {
+      const email = emailInput.trim().toLowerCase();
+      if (!EMAIL.test(email)) return setError(t.signIn.invalidEmail);
+      void send(email);
+    } else {
+      const e164 = toKenyanE164(phoneInput);
+      if (!e164) return setError(t.signIn.invalidPhone);
+      void send(e164);
+    }
   };
 
   const submitCode = () => {
     if (!/^\d{6}$/.test(code)) return setError(t.signIn.invalidCode);
     void run(async () => {
-      await verifyCode(phone!, code);
+      await verifyCode(channel, destination!, code);
       // New accounts carry the database's placeholder name until the user types one.
       setStep("name");
     });
@@ -71,50 +107,99 @@ export default function SignIn() {
     });
   };
 
+  const backToContact = (next: CodeChannel = channel) => {
+    setChannel(next);
+    setStep("contact");
+    setCode("");
+    setError(null);
+    setInfo(null);
+  };
+
+  const wait = Math.max(0, Math.ceil((resendAt - now) / 1000));
+
   return (
     <Screen>
-      {step === "phone" ? (
+      {step === "contact" ? (
         <>
-          <Field
-            label={t.signIn.phoneLabel}
-            placeholder={t.signIn.phonePlaceholder}
-            help={t.signIn.phoneHelp}
-            error={error}
-            value={phoneInput}
-            onChangeText={setPhoneInput}
-            keyboardType="phone-pad"
-            autoComplete="tel"
-            textContentType="telephoneNumber"
-            onSubmitEditing={submitPhone}
-            autoFocus
-          />
-          <Button label={t.signIn.sendCode} onPress={submitPhone} loading={busy} />
+          <View style={{ marginBottom: space.lg }}>
+            <Text style={[type.small, { color: c.textSoft, marginBottom: space.xs, fontWeight: "600" }]}>{t.signIn.howLabel}</Text>
+            <Segmented
+              label={t.signIn.howLabel}
+              value={channel}
+              onChange={(v) => { setChannel(v); setError(null); }}
+              options={[
+                { value: "email", label: t.signIn.channels.email },
+                { value: "sms", label: t.signIn.channels.sms },
+              ]}
+            />
+          </View>
+          {channel === "email" ? (
+            <Field
+              key="email"
+              label={t.signIn.emailLabel}
+              placeholder={t.signIn.emailPlaceholder}
+              help={t.signIn.emailHelp}
+              error={error}
+              value={emailInput}
+              onChangeText={setEmailInput}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="email"
+              textContentType="emailAddress"
+              onSubmitEditing={submitContact}
+              autoFocus
+            />
+          ) : (
+            <Field
+              key="sms"
+              label={t.signIn.phoneLabel}
+              placeholder={t.signIn.phonePlaceholder}
+              help={t.signIn.phoneHelp}
+              error={error}
+              value={phoneInput}
+              onChangeText={setPhoneInput}
+              keyboardType="phone-pad"
+              autoComplete="tel"
+              textContentType="telephoneNumber"
+              onSubmitEditing={submitContact}
+              autoFocus
+            />
+          )}
+          <Button label={t.signIn.sendCode} onPress={submitContact} loading={busy} />
           <Text style={[type.small, { color: c.textMuted, marginTop: space.lg }]}>{t.signIn.terms}</Text>
         </>
       ) : null}
 
-      {step === "code" && phone ? (
+      {step === "code" && destination && sent ? (
         <>
+          {info ? <Notice>{info}</Notice> : null}
           <Field
             label={t.signIn.codeLabel}
-            help={t.signIn.codeHelp(displayKenyanPhone(phone))}
+            help={t.signIn.codeHelp(sent.to, sent.minutes)}
             error={error}
             value={code}
             onChangeText={(v) => setCode(v.replace(/\D/g, "").slice(0, 6))}
             keyboardType="number-pad"
-            autoComplete="sms-otp"
+            autoComplete={channel === "sms" ? "sms-otp" : "one-time-code"}
             textContentType="oneTimeCode"
             onSubmitEditing={submitCode}
             autoFocus
           />
           <Button label={t.signIn.verify} onPress={submitCode} loading={busy} />
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => { setStep("phone"); setCode(""); setError(null); }}
-            style={{ marginTop: space.lg, minHeight: 48, justifyContent: "center", alignItems: "center" }}
-          >
-            <Text style={[type.body, { color: c.brand }]}>{t.signIn.changeNumber}</Text>
-          </Pressable>
+          <LinkButton
+            label={wait > 0 ? t.signIn.resendIn(wait) : t.signIn.resend}
+            disabled={wait > 0 || busy}
+            onPress={() => void send(destination, true)}
+          />
+          <LinkButton
+            label={channel === "email" ? t.signIn.changeEmail : t.signIn.changeNumber}
+            onPress={() => backToContact()}
+          />
+          <LinkButton
+            label={channel === "email" ? t.signIn.useSms : t.signIn.useEmail}
+            onPress={() => backToContact(channel === "email" ? "sms" : "email")}
+          />
         </>
       ) : null}
 
@@ -128,6 +213,21 @@ export default function SignIn() {
         />
       ) : null}
     </Screen>
+  );
+}
+
+function LinkButton({ label, onPress, disabled = false }: { label: string; onPress: () => void; disabled?: boolean }) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={{ marginTop: space.sm, minHeight: 48, justifyContent: "center", alignItems: "center" }}
+    >
+      <Text style={[type.body, { color: disabled ? c.textMuted : c.brand }]}>{label}</Text>
+    </Pressable>
   );
 }
 

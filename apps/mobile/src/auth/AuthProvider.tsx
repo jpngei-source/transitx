@@ -4,6 +4,16 @@ import { supabase } from "../lib/supabase";
 
 export type TrustBadge = "basic" | "contact_verified" | "identity_verified" | "provider_pending" | "provider_verified";
 export type AppMode = "travel" | "provide";
+export type CodeChannel = "email" | "sms";
+
+/** A refusal from the sign-in code functions, with the server's own wording for the person. */
+export class CodeError extends Error {
+  constructor(message: string, readonly status: number, readonly retryAfter?: number, readonly attemptsLeft?: number) {
+    super(message);
+  }
+}
+
+export type CodeSent = { sentTo: string; expiresIn: number; resendIn: number };
 
 export type Profile = {
   id: string;
@@ -22,8 +32,10 @@ type AuthState = {
   profile: Profile | null;
   badge: TrustBadge | null;
   refreshProfile: () => Promise<void>;
-  sendCode: (phoneE164: string) => Promise<void>;
-  verifyCode: (phoneE164: string, code: string) => Promise<void>;
+  /** Sends a sign-in code by email or SMS. destination is an email address or a Kenyan mobile number. */
+  sendCode: (channel: CodeChannel, destination: string) => Promise<CodeSent>;
+  /** Checks the code on the server and signs in to the account for that email or number. */
+  verifyCode: (channel: CodeChannel, destination: string, code: string) => Promise<void>;
   updateProfile: (changes: Partial<Pick<Profile, "display_name" | "current_mode" | "preferred_language">>) => Promise<void>;
   signOut: () => Promise<void>;
   /** Travel or Drive & Earn. Saved to the profile when signed in. */
@@ -36,6 +48,24 @@ const AuthContext = createContext<AuthState | null>(null);
 function requireClient() {
   if (!supabase) throw new Error("backend-missing");
   return supabase;
+}
+
+// Sign-in codes go through TransitX's own server functions, which hold the SMS and email
+// provider keys. The app never sees a provider key and never talks to a provider directly.
+async function callCodeFunction<T>(name: "otp-request" | "otp-verify", body: Record<string, string>): Promise<T> {
+  const { data, error } = await requireClient().functions.invoke(name, { body });
+  if (!error) return data as T;
+  const response = (error as { context?: unknown }).context;
+  if (response instanceof Response) {
+    let payload: { error?: string; retry_after?: number; attempts_left?: number } = {};
+    try {
+      payload = await response.json();
+    } catch {
+      // not JSON: use the generic message below
+    }
+    throw new CodeError(payload.error ?? "", response.status, payload.retry_after, payload.attempts_left);
+  }
+  throw new CodeError("", 0);
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -89,12 +119,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profile,
       badge,
       refreshProfile: () => loadProfile(session),
-      sendCode: async (phone) => {
-        const { error } = await requireClient().auth.signInWithOtp({ phone });
-        if (error) throw error;
+      sendCode: async (channel, destination) => {
+        const r = await callCodeFunction<{ sent_to: string; expires_in: number; resend_in: number }>(
+          "otp-request", { channel, destination });
+        return { sentTo: r.sent_to, expiresIn: r.expires_in, resendIn: r.resend_in };
       },
-      verifyCode: async (phone, code) => {
-        const { data, error } = await requireClient().auth.verifyOtp({ phone, token: code, type: "sms" });
+      verifyCode: async (channel, destination, code) => {
+        const r = await callCodeFunction<{ session: { access_token: string; refresh_token: string } }>(
+          "otp-verify", { channel, destination, code });
+        const { data, error } = await requireClient().auth.setSession(r.session);
         if (error) throw error;
         setSession(data.session);
         await loadProfile(data.session);
