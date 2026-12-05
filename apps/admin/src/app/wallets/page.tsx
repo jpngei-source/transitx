@@ -24,7 +24,7 @@ const SERVICE_LABELS: Record<string, string> = {
   road_help_contacts: "Road help contacts (24 hours, person needing help pays)",
 };
 const ORDER = ["motorbike", "tuktuk", "car", "ride_share", "cargo", "matatu", "booking_link", "road_help_listing", "road_help_contacts"];
-const KIND_LABELS: Record<string, string> = { topup: "Top-up", connection_fee: "Fee", fee_refund: "Fee returned", adjustment: "Correction", bonus: "Welcome bonus", promo: "Promo code" };
+const KIND_LABELS: Record<string, string> = { topup: "Top-up", connection_fee: "Fee", fee_refund: "Fee returned", adjustment: "Correction", bonus: "First top-up bonus", promo: "Promo code" };
 const PERIODS = [
   { label: "Today", days: 0 },
   { label: "Last 7 days", days: 7 },
