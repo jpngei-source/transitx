@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Text, View } from "react-native";
+import { Linking } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { NumberStepper } from "../../components/NumberStepper";
 import { Button, Card, Notice, Screen } from "../../components/ui";
@@ -8,7 +9,7 @@ import { useI18n } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { formatKenyaDateTime, formatMoney, newRequestKey } from "../../lib/rides";
 import { feeProblem, isRestricted, type FeeProblem } from "../../lib/fees";
-import type { Departure } from "../../lib/transit";
+import { siteName, type Departure } from "../../lib/transit";
 import { space, type, useColors } from "../../theme/tokens";
 
 // Book seats on one departure at the operator's fare. Booking charges the Sojona fee to both sides.
@@ -22,6 +23,7 @@ export default function BookTransit() {
   }, [params.data]);
   const [seats, setSeats] = useState(() => Math.max(1, Math.min(4, Number(params.seats) || 1)));
   const [busy, setBusy] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [problem, setProblem] = useState<FeeProblem>(null);
   // One key per visit to this screen, so a retry after a dropped connection can't book twice.
@@ -34,6 +36,16 @@ export default function BookTransit() {
   const money = (m: number) => formatMoney(m, d.currency);
   const total = d.fare_minor * seats;
   const operatorShort = d.fee_minor > 0 && !d.operator_fee_ready;
+
+  // The operator's own booking site: Sojona charges the operator, never the passenger, and opens it.
+  const openSite = async () => {
+    setOpening(true);
+    setFailure(null);
+    const { data, error } = await supabase!.rpc("open_transit_booking_link", { p_route: d.route_id });
+    setOpening(false);
+    if (error) return setFailure(error.message || t.common.error);
+    await Linking.openURL(data as string).catch(() => setFailure(t.common.error));
+  };
 
   const book = async (payBoth: boolean) => {
     setBusy(true);
@@ -91,6 +103,12 @@ export default function BookTransit() {
       ) : (
         <Button label={s.book(money(total))} loading={busy} onPress={() => void book(false)} />
       )}
+      {d.booking_url ? (
+        <View style={{ marginTop: space.lg }}>
+          <Text style={[type.small, { color: c.textMuted, marginBottom: space.sm }]}>{s.siteHint(d.operator_name, siteName(d.booking_url))}</Text>
+          <Button variant="secondary" label={s.bookOnSite(siteName(d.booking_url))} loading={opening} onPress={() => void openSite()} />
+        </View>
+      ) : null}
     </Screen>
   );
 }

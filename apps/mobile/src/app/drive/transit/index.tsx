@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { TextInput } from "react-native";
 import { Pressable, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -7,7 +8,7 @@ import { useAuth } from "../../../auth/AuthProvider";
 import { useI18n } from "../../../i18n";
 import { supabase } from "../../../lib/supabase";
 import { displayPlate, formatKenyaDateTime, formatMoney } from "../../../lib/rides";
-import type { MyDeparture, MyRoute } from "../../../lib/transit";
+import { siteName, type MyDeparture, type MyRoute } from "../../../lib/transit";
 import { space, type, useColors } from "../../../theme/tokens";
 
 // The operator's matatu and bus screen: departures with their bookings, and routes with stages and fares.
@@ -129,10 +130,107 @@ export default function DriveTransit() {
               <Button variant="quiet" label={r.active ? s.stopSelling : s.sellAgain} loading={busy === `active-${r.route_id}`}
                 onPress={() => void run(`active-${r.route_id}`, () => supabase!.rpc("set_transit_route_active", { p_route: r.route_id, p_active: !r.active }))} />
             </View>
+            <BookingLink route={r} onSaved={() => void load()} />
           </Card>
         );
       })}
       <Button variant="secondary" label={s.newRoute} onPress={() => router.push("/drive/transit/route")} />
+      {state.routes.some((r) => r.booking_url) ? <LinkClicks /> : null}
     </Screen>
+  );
+}
+
+/** The operator's own booking website for a route, if they have one. Passengers who open it cost the
+ * operator the usual Sojona fee once a day each; the passenger pays nothing. */
+function BookingLink({ route, onSaved }: { route: MyRoute; onSaved: () => void }) {
+  const c = useColors();
+  const { t } = useI18n();
+  const s = t.transit;
+  const [editing, setEditing] = useState(false);
+  const [url, setUrl] = useState(route.booking_url ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async (value: string) => {
+    setBusy(true);
+    setError(null);
+    const { error: err } = await supabase!.rpc("set_transit_booking_link", { p_route: route.route_id, p_url: value });
+    setBusy(false);
+    if (err) return setError(err.message || t.common.error);
+    setEditing(false);
+    onSaved();
+  };
+  if (!editing) {
+    return (
+      <Pressable accessibilityRole="button" onPress={() => { setUrl(route.booking_url ?? "https://"); setEditing(true); }}
+        style={{ flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: space.md }} hitSlop={6}>
+        <Ionicons name="globe-outline" size={18} color={c.brand} />
+        <Text style={[type.small, { color: c.brand, fontWeight: "600", flex: 1 }]}>
+          {route.booking_url ? s.linkSet(siteName(route.booking_url)) : s.addLink}
+        </Text>
+      </Pressable>
+    );
+  }
+  return (
+    <View style={{ marginTop: space.md }}>
+      <Text style={[type.small, { color: c.textSoft, fontWeight: "600", marginBottom: space.xs }]}>{s.linkLabel}</Text>
+      <TextInput accessibilityLabel={s.linkLabel} value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false}
+        keyboardType="url" placeholder="https://" placeholderTextColor={c.textMuted} maxLength={300}
+        style={[type.body, { color: c.text, borderColor: c.border, borderWidth: 1, borderRadius: 12, paddingHorizontal: space.md, minHeight: 48, backgroundColor: c.surface }]} />
+      <Text style={[type.small, { color: c.textMuted, marginTop: space.xs }]}>{s.linkHint}</Text>
+      {error ? <Text style={[type.small, { color: c.danger, marginTop: space.xs }]}>{error}</Text> : null}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: space.sm }}>
+        <Button label={s.saveLink} loading={busy} onPress={() => void save(url)} />
+        {route.booking_url ? <Button variant="quiet" label={s.removeLink} disabled={busy} onPress={() => void save("")} /> : null}
+        <Button variant="quiet" label={s.cancelLinkEdit} disabled={busy} onPress={() => setEditing(false)} />
+      </View>
+    </View>
+  );
+}
+
+type Click = { passenger_id: string; name: string; contact: string | null; clicks: number; cost_minor: number; tickets: number; last_opened_at: string; blocked: boolean };
+
+/** Who opened the company's booking links in the last 30 days, so it can block people who keep clicking without buying. */
+function LinkClicks() {
+  const c = useColors();
+  const { t } = useI18n();
+  const s = t.transit;
+  const [list, setList] = useState<Click[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    const { data, error } = await supabase!.rpc("my_transit_link_clicks", { p_days: 30 });
+    setList(error ? [] : (data as Click[]).map((x) => ({ ...x, cost_minor: Number(x.cost_minor) })));
+  }, []);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  const toggle = async (k: Click) => {
+    const { data } = await supabase!.auth.getUser();
+    const me = data.user?.id;
+    if (!me) return;
+    setBusy(k.passenger_id);
+    if (k.blocked) await supabase!.from("user_blocks").delete().eq("blocker_id", me).eq("blocked_id", k.passenger_id);
+    else await supabase!.from("user_blocks").insert({ blocker_id: me, blocked_id: k.passenger_id });
+    setBusy(null);
+    void load();
+  };
+  return (
+    <>
+      <SectionTitle>{s.clicksTitle}</SectionTitle>
+      <Text style={[type.small, { color: c.textMuted, marginBottom: space.md }]}>{s.clicksHint}</Text>
+      {list === null ? <Text style={[type.small, { color: c.textMuted }]}>{t.common.loading}</Text> : null}
+      {list && list.length === 0 ? <Text style={[type.small, { color: c.textMuted }]}>{s.noClicks}</Text> : null}
+      {(list ?? []).map((k) => (
+        <Card key={k.passenger_id} style={{ marginBottom: space.sm }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+            <View style={{ flex: 1 }}>
+              <Text style={[type.subheading, { color: c.text }]}>{[k.name, k.contact].filter(Boolean).join(" · ")}</Text>
+              <Text style={[type.small, { color: k.tickets === 0 && k.clicks >= 3 ? c.danger : c.textMuted, marginTop: 2 }]}>
+                {s.clickLine(k.clicks, formatMoney(k.cost_minor), k.tickets)}
+              </Text>
+            </View>
+            <Button variant={k.blocked ? "secondary" : "quiet"} label={k.blocked ? s.unblock : s.block} loading={busy === k.passenger_id}
+              onPress={() => void toggle(k)} />
+          </View>
+        </Card>
+      ))}
+    </>
   );
 }
