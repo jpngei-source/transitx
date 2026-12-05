@@ -78,6 +78,12 @@
     ],
     "experiments": {
       "typedRoutes": false
+    },
+    "owner": "jpngei",
+    "extra": {
+      "eas": {
+        "projectId": "e3b60590-3608-41e6-b91e-6886c1138acf"
+      }
     }
   }
 }
