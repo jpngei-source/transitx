@@ -10,7 +10,7 @@ import { useI18n } from "../../i18n";
 import type { Strings } from "../../i18n/en";
 import { supabase } from "../../lib/supabase";
 import {
-  acceptedMime, displayDate, MAX_FILE_BYTES, missingRequired, parseExpiry, storagePath, type Requirement,
+  acceptedMime, base64ToBytes, displayDate, MAX_FILE_BYTES, MIN_FILE_BYTES, missingRequired, parseExpiry, storagePath, type Requirement,
 } from "../../lib/verification";
 import { space, type, useColors } from "../../theme/tokens";
 
@@ -18,7 +18,7 @@ type Capability = keyof Strings["verification"]["capabilities"];
 type Status = "draft" | "pending" | "approved" | "rejected" | "expired";
 type Submission = { id: string; status: Status; rejection_reason: string | null; expires_at: string | null };
 type Doc = { id: string; document_type: string; storage_path: string; expires_on: string | null };
-type Picked = { uri: string; mime: string; size?: number };
+type Picked = { uri: string; mime: string; size?: number; base64?: string | null };
 
 const BUCKET = "verification-documents";
 const COUNTRY = "KE";
@@ -138,8 +138,10 @@ export default function CapabilityVerification() {
       const picked = source === "camera" ? await takePhoto(v.cameraDenied) : await chooseFile(v.fileType);
       if (!picked) return;
       if (picked.size && picked.size > MAX_FILE_BYTES) throw new Error(v.fileTooLarge);
-      const body = await (await fetch(picked.uri)).arrayBuffer();
+      // Camera photos come as base64 from the camera itself; files are read from disk.
+      const body = picked.base64 ? base64ToBytes(picked.base64) : new Uint8Array(await (await fetch(picked.uri)).arrayBuffer());
       if (body.byteLength > MAX_FILE_BYTES) throw new Error(v.fileTooLarge);
+      if (body.byteLength < MIN_FILE_BYTES) throw new Error(v.fileEmpty);
 
       const path = storagePath(userId, submission.id, r.document_type, picked.mime);
       const up = await db.storage.from(BUCKET).upload(path, body, { contentType: picked.mime, upsert: false });
@@ -304,10 +306,11 @@ function StatusNotice({ submission }: { submission: Submission | null }) {
 async function takePhoto(deniedMessage: string): Promise<Picked | null> {
   const permission = await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) throw new Error(deniedMessage);
-  const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.7 });
+  const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.7, base64: true });
   if (result.canceled || !result.assets?.[0]) return null;
   const a = result.assets[0];
-  return { uri: a.uri, mime: acceptedMime(a.mimeType, a.fileName) ?? "image/jpeg", size: a.fileSize };
+  // With base64 the camera always hands back JPEG data.
+  return { uri: a.uri, mime: a.base64 ? "image/jpeg" : acceptedMime(a.mimeType, a.fileName) ?? "image/jpeg", size: a.fileSize, base64: a.base64 };
 }
 
 async function chooseFile(wrongTypeMessage: string): Promise<Picked | null> {

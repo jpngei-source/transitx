@@ -306,6 +306,7 @@ export const en = {
     expiryHelp: "As printed on the document, for example 31/12/2027.",
     invalidExpiry: "Enter the expiry date first, for example 31/12/2027. It must be in the future.",
     fileTooLarge: "This file is larger than 10 MB. Choose a smaller file or take a photo instead.",
+    fileEmpty: "The photo didn't come through. Please take it again.",
     fileType: "Use a photo (JPG, PNG or HEIC) or a PDF.",
     cameraDenied: "Allow camera access in your phone settings to take a photo.",
     submit: "Submit for review",

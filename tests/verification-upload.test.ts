@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  acceptedMime, displayDate, missingRequired, parseExpiry, storagePath, type Requirement,
+  acceptedMime, base64ToBytes, displayDate, MIN_FILE_BYTES, missingRequired, parseExpiry, storagePath, type Requirement,
 } from "../apps/mobile/src/lib/verification.ts";
 
 const req = (document_type: string, mandatory: boolean, sort_order: number): Requirement => ({
@@ -54,4 +54,16 @@ test("parseExpiry accepts Kenyan and ISO formats and rejects invalid or past dat
 test("displayDate shows DD/MM/YYYY", () => {
   assert.equal(displayDate("2027-12-31"), "31/12/2027");
   assert.equal(displayDate("2027-01-05T00:00:00+00:00"), "05/01/2027");
+});
+
+test("camera photos are decoded from base64 byte for byte", () => {
+  const bytes = Uint8Array.from({ length: 5000 }, (_, i) => (i * 37 + 11) % 256);
+  for (const n of [5000, 4999, 4998]) {
+    const slice = bytes.slice(0, n);
+    const decoded = base64ToBytes(Buffer.from(slice).toString("base64"));
+    assert.deepEqual(Array.from(decoded), Array.from(slice), `length ${n}`);
+  }
+  assert.deepEqual(Array.from(base64ToBytes("data:image/jpeg;base64,/9j/4A==")), [0xff, 0xd8, 0xff, 0xe0], "a data URI prefix is ignored");
+  assert.ok(base64ToBytes(Buffer.from(bytes).toString("base64")).byteLength >= MIN_FILE_BYTES);
+  assert.ok(14 < MIN_FILE_BYTES, "the broken 14-byte uploads would now be refused");
 });
