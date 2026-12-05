@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { formatDateTime } from "@/lib/format";
 import { useAdmin } from "@/components/AdminGate";
+import { Empty, PageHead } from "@/components/Page";
 
 type Settings = { pilot_quick_start: boolean; signup_bonus_minor: number; bonus_unlock_topup_minor: number };
 type Code = {
@@ -29,6 +30,7 @@ export default function Promotions() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [s, c] = await Promise.all([
@@ -90,11 +92,8 @@ export default function Promotions() {
 
   return (
     <>
-      <h1>Pilot &amp; promotions</h1>
-      <p className="muted">
-        Settings for testing Sojona in a small town: quick start for drivers, the welcome bonus, and promo codes that add money to
-        a person&apos;s wallet. Wallet money pays Sojona fees only and can&apos;t be withdrawn.
-      </p>
+      <PageHead title="Pilot & promotions"
+        intro="Quick start for drivers, the welcome bonus, and promo codes that add money to a person's wallet. Wallet money pays Sojona fees only and can't be withdrawn." />
       {error ? <p className="error">{error}</p> : null}
       {done ? <p className="success">{done}</p> : null}
 
@@ -166,13 +165,13 @@ export default function Promotions() {
           </p>
         </section>
       ) : (
-        <p className="muted small">Only the platform owner can create or switch off promo codes.</p>
+        <p className="muted small">Only the platform owner can create, switch off or delete promo codes.</p>
       )}
 
       {!codes && !error ? <p className="muted">Loading…</p> : null}
       {codes ? (
         codes.length === 0 ? (
-          <div className="card empty" style={{ marginTop: 16 }}>No promo codes yet.</div>
+          <div style={{ marginTop: 16 }}><Empty title="No promo codes yet" hint={isOwner ? "Create one above to give people wallet money." : undefined} /></div>
         ) : (
           <table style={{ marginTop: 16 }}>
             <thead><tr><th>Code</th><th>Amount</th><th>Used</th><th>Given out</th><th>Expires</th><th>Note</th><th>Status</th><th aria-label="Actions" /></tr></thead>
@@ -184,20 +183,36 @@ export default function Promotions() {
                 return (
                   <tr key={c.id}>
                     <td><code>{c.code}</code></td>
-                    <td>{ksh(c.amount_minor)}</td>
-                    <td>{c.max_redemptions === null ? c.redemptions : `${c.redemptions} of ${c.max_redemptions}`}</td>
-                    <td>{ksh(c.credited_minor)}</td>
-                    <td>{c.expires_at ? formatDateTime(c.expires_at) : "Never"}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>{ksh(c.amount_minor)}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>{c.max_redemptions === null ? c.redemptions : `${c.redemptions} of ${c.max_redemptions}`}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>{ksh(c.credited_minor)}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>{c.expires_at ? formatDateTime(c.expires_at) : "Never"}</td>
                     <td className="small">{c.note ?? ""}</td>
                     <td><span className={`tag ${status[1]}`}>{status[0]}</span></td>
                     <td>
-                      {isOwner ? (
-                        <button className="btn quiet" disabled={busy !== null}
-                          onClick={() => void run(`t-${c.id}`, () => supabase!.rpc("set_promo_code_active", { p_id: c.id, p_active: !c.active }),
-                            c.active ? `${c.code} switched off.` : `${c.code} switched on.`)}>
-                          {c.active ? "Switch off" : "Switch on"}
-                        </button>
-                      ) : null}
+                      {!isOwner ? null : confirmDelete === c.id ? (
+                        <div className="row" style={{ gap: 6, flexWrap: "nowrap", justifyContent: "flex-end" }}>
+                          <span className="small muted" style={{ whiteSpace: "nowrap" }}>Delete {c.code}?</span>
+                          <button className="btn danger small" disabled={busy !== null}
+                            onClick={() => { setConfirmDelete(null); void run(`d-${c.id}`, () => supabase!.rpc("delete_promo_code", { p_id: c.id }),
+                              c.redemptions > 0 ? `${c.code} deleted. It no longer works; the ${c.redemptions} ${c.redemptions === 1 ? "person who used it keeps" : "people who used it keep"} their money.` : `${c.code} deleted.`); }}>
+                            {busy === `d-${c.id}` ? "Deleting…" : "Delete"}
+                          </button>
+                          <button className="btn quiet small" onClick={() => setConfirmDelete(null)}>Cancel</button>
+                        </div>
+                      ) : (
+                        <div className="row" style={{ gap: 4, flexWrap: "nowrap", justifyContent: "flex-end" }}>
+                          <button className="btn quiet small" disabled={busy !== null}
+                            onClick={() => void run(`t-${c.id}`, () => supabase!.rpc("set_promo_code_active", { p_id: c.id, p_active: !c.active }),
+                              c.active ? `${c.code} switched off.` : `${c.code} switched on.`)}>
+                            {c.active ? "Switch off" : "Switch on"}
+                          </button>
+                          <button className="btn quiet small" style={{ color: "var(--danger)" }} disabled={busy !== null}
+                            onClick={() => { setDone(null); setConfirmDelete(c.id); }}>
+                            Delete
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 );
@@ -205,6 +220,11 @@ export default function Promotions() {
             </tbody>
           </table>
         )
+      ) : null}
+      {isOwner && codes && codes.length > 0 ? (
+        <p className="muted small" style={{ marginTop: 8 }}>
+          Deleting a code stops it working straight away. People who already used it keep their money, and the code stays in the audit log.
+        </p>
       ) : null}
     </>
   );

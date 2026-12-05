@@ -125,6 +125,31 @@ describe("pilot: welcome bonus, promo codes and quick start for drivers", () => 
     assert.deepEqual(actions.map((a) => a.action), ["promo.created", "promo.created", "promo.deactivated", "promo.activated"]);
   });
 
+  test("deleting codes: unused ones vanish, used ones stop working but keep their history", async () => {
+    const unused = (await asUser(db, owner, () => one<{ c: string }>(db, `select public.create_promo_code('GONE20', 2000) c`))).c;
+    const unusedId = (await one<{ id: string }>(db, `select id from public.promo_codes where code = $1`, [unused])).id;
+    await assert.rejects(asUser(db, admin, () => db.query(`select public.delete_promo_code($1)`, [unusedId])), /Only the platform owner/);
+    await asUser(db, owner, () => db.query(`select public.delete_promo_code($1)`, [unusedId]));
+    assert.equal((await rows(db, `select 1 from public.promo_codes where id = $1`, [unusedId])).length, 0);
+
+    const usedId = (await one<{ id: string }>(db, `select id from public.promo_codes where code = 'BODA50'`)).id;
+    const credited = await rows(db, `select 1 from public.promo_redemptions where promo_code_id = $1`, [usedId]);
+    assert.ok(credited.length > 0);
+    await asUser(db, owner, () => db.query(`select public.delete_promo_code($1)`, [usedId]));
+    const kept = await one<{ active: boolean; deleted: boolean }>(db,
+      `select active, deleted_at is not null deleted from public.promo_codes where id = $1`, [usedId]);
+    assert.deepEqual(kept, { active: false, deleted: true });
+    assert.equal((await rows(db, `select 1 from public.promo_redemptions where promo_code_id = $1`, [usedId])).length, credited.length);
+    const fresh = await createAuthUser(db, { name: "Late Comer" });
+    assert.match((await redeem(db, fresh, "BODA50")).message!, /isn't valid/);
+    const listed = await asUser(db, owner, () => rows<{ code: string }>(db, `select code from public.promo_code_list()`));
+    assert.ok(!listed.some((l) => l.code === "BODA50" || l.code === "GONE20"));
+    await assert.rejects(asUser(db, owner, () => db.query(`select public.set_promo_code_active($1, true)`, [usedId])), /not found/);
+    await assert.rejects(asUser(db, owner, () => db.query(`select public.delete_promo_code($1)`, [usedId])), /not found/);
+    const deletes = await rows(db, `select 1 from public.audit_log where action = 'promo.deleted'`);
+    assert.equal(deletes.length, 2);
+  });
+
   test("too many wrong codes are refused for an hour", async () => {
     const guesser = await createAuthUser(db, { name: "Guesser" });
     for (let i = 0; i < 10; i++) assert.equal((await redeem(db, guesser, `WRONG${i}`)).ok, false);
