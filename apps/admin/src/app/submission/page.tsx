@@ -1,11 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { Fragment, Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { BADGE_LABELS, CAPABILITY_LABELS, displayPhone, formatDate, formatDateTime } from "@/lib/format";
-import { useAdmin } from "@/components/AdminGate";
+import { useAdmin, useAttentionCounts } from "@/components/AdminGate";
+import { Icon } from "@/components/Icon";
+import { PageHead } from "@/components/Page";
 
 type Submission = {
   id: string; user_id: string; country_code: string; capability: string; status: string;
@@ -26,7 +27,9 @@ export default function SubmissionPage() {
 
 function SubmissionDetail() {
   const admin = useAdmin();
+  const attention = useAttentionCounts();
   const id = useSearchParams().get("id");
+  const [viewing, setViewing] = useState<{ label: string; doc: Doc } | null>(null);
   const [sub, setSub] = useState<Submission | null>(null);
   const [reqs, setReqs] = useState<Requirement[]>([]);
   const [docs, setDocs] = useState<Doc[]>([]);
@@ -92,32 +95,41 @@ function SubmissionDetail() {
     setBusy(false);
     if (e) return setError(e.message);
     setDone(approve ? "Approved. The person's trust badge has been updated." : "Rejected. The person will see your reason in the app.");
+    attention.refresh();
     await load();
   };
 
-  if (error && !sub) return <><BackLink /><p className="error">{error}</p></>;
+  if (error && !sub) return <><PageHead title="Verification" back={BACK} /><p className="error">{error}</p></>;
   if (!sub) return <p className="muted">Loading…</p>;
 
   const own = sub.user_id === admin.userId;
   const missing = reqs.filter((r) => r.mandatory && !docs.some((d) => d.document_type === r.document_type));
   const extra = docs.filter((d) => !reqs.some((r) => r.document_type === d.document_type));
 
+  const provided = reqs.filter((r) => docs.some((d) => d.document_type === r.document_type)).length;
+
   return (
     <>
-      <BackLink />
-      <h1>{CAPABILITY_LABELS[sub.capability] ?? sub.capability}: {sub.user?.display_name ?? "Unknown"}</h1>
-      <p className="muted">
-        <StatusTag status={sub.status} /> Submitted {formatDateTime(sub.submitted_at)}
-      </p>
+      <PageHead
+        back={BACK}
+        title={sub.user?.display_name ?? "Unknown"}
+        intro={<><StatusTag status={sub.status} /> {CAPABILITY_LABELS[sub.capability] ?? sub.capability} · submitted {formatDateTime(sub.submitted_at)}</>}
+      />
       {done ? <p className="notice">{done}</p> : null}
+      {viewing ? <Viewer label={viewing.label} doc={viewing.doc} onClose={() => setViewing(null)} /> : null}
 
       <div className="grid2">
-        <section className="docs" aria-label="Documents">
-          {reqs.map((r) => {
-            const d = docs.find((x) => x.document_type === r.document_type);
-            return <DocumentCard key={r.document_type} label={r.label} mandatory={r.mandatory} doc={d} />;
-          })}
-          {extra.map((d) => <DocumentCard key={d.document_type} label={d.document_type} mandatory={false} doc={d} />)}
+        <section aria-label="Documents">
+          <h2 style={{ marginTop: 0 }}>Documents <span className="muted small" style={{ fontWeight: 500 }}>{provided} of {reqs.length} provided</span></h2>
+          <div className="docs">
+            {reqs.map((r) => {
+              const d = docs.find((x) => x.document_type === r.document_type);
+              return <DocumentCard key={r.document_type} label={r.label} mandatory={r.mandatory} doc={d} onOpen={(doc) => setViewing({ label: r.label, doc })} />;
+            })}
+            {extra.map((d) => (
+              <DocumentCard key={d.document_type} label={d.document_type} mandatory={false} doc={d} onOpen={(doc) => setViewing({ label: d.document_type, doc })} />
+            ))}
+          </div>
         </section>
 
         <aside className="stack" style={{ margin: 0 }}>
@@ -156,7 +168,7 @@ function SubmissionDetail() {
             </div>
           ) : null}
 
-          <div className="card">
+          <div className="card decision">
             <h2 style={{ marginTop: 0 }}>Decision</h2>
             {sub.status !== "pending" ? (
               <dl className="facts">
@@ -172,7 +184,18 @@ function SubmissionDetail() {
                 <p className="muted small">
                   Check that each document is clear, belongs to this person, matches their name and has not expired.
                 </p>
-                {missing.length ? <p className="error">Missing: {missing.map((m) => m.label).join(", ")}</p> : null}
+                <ul className="checklist">
+                  {reqs.filter((r) => r.mandatory).map((r) => {
+                    const has = docs.some((d) => d.document_type === r.document_type);
+                    return (
+                      <li key={r.document_type}>
+                        <span className={has ? "ok" : "no"}><Icon name={has ? "check" : "x"} size={16} /></span>
+                        {r.label}{has ? "" : " (missing)"}
+                      </li>
+                    );
+                  })}
+                </ul>
+                {missing.length ? <p className="error">Approval needs every required document. Reject with a reason so the person knows what to add.</p> : null}
                 <label>
                   Approval valid until
                   <input type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
@@ -197,29 +220,95 @@ function SubmissionDetail() {
   );
 }
 
-function DocumentCard({ label, mandatory, doc }: { label: string; mandatory: boolean; doc?: Doc }) {
-  const isPdf = doc?.storage_path.toLowerCase().endsWith(".pdf");
+type FileKind = "image" | "pdf" | "heic";
+const kindOf = (path: string): FileKind => {
+  const p = path.toLowerCase();
+  return p.endsWith(".pdf") ? "pdf" : p.endsWith(".heic") ? "heic" : "image";
+};
+
+function DocumentCard({ label, mandatory, doc, onOpen }: { label: string; mandatory: boolean; doc?: Doc; onOpen: (d: Doc) => void }) {
+  const [broken, setBroken] = useState(false);
+  const kind = doc ? kindOf(doc.storage_path) : "image";
   return (
     <article className="card doc">
       <header>
-        <strong>{label}</strong>
-        <span className="muted small">
-          {doc ? `Uploaded ${formatDateTime(doc.uploaded_at)}${doc.expires_on ? ` · expires ${formatDate(doc.expires_on)}` : ""}` : mandatory ? "" : "Optional"}
-        </span>
+        <div>
+          <strong>{label}</strong>
+          <div className="muted small">
+            {doc ? `Uploaded ${formatDateTime(doc.uploaded_at)}` : mandatory ? "Required" : "Optional"}
+            {doc?.expires_on ? ` · expires ${formatDate(doc.expires_on)}` : ""}
+          </div>
+        </div>
+        {doc && !broken ? <span className="tag success plain">Added</span> : !doc && mandatory ? <span className="tag warning plain">Missing</span> : null}
       </header>
       {!doc ? (
-        <p className={mandatory ? "missing" : "muted"}>{mandatory ? "Not provided" : "Not provided (optional)"}</p>
+        <div className={`missingbox${mandatory ? " required" : ""}`}>{mandatory ? "Not provided yet" : "Not provided (optional)"}</div>
       ) : !doc.url ? (
-        <p className="error">This file couldn't be loaded.</p>
-      ) : isPdf ? (
-        <a className="btn secondary" href={doc.url} target="_blank" rel="noreferrer">Open PDF</a>
+        <div className="missingbox broken">This file couldn&apos;t be loaded. Refresh the page; links last 10 minutes.</div>
+      ) : broken ? (
+        <div className="missingbox broken">This photo didn&apos;t upload properly (the file is empty). Reject and ask the person to take it again.</div>
+      ) : kind === "heic" ? (
+        <div className="missingbox">This is an iPhone HEIC photo, which most browsers can&apos;t show. Download it to view.</div>
       ) : (
-        <a href={doc.url} target="_blank" rel="noreferrer" title="Open full size">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={doc.url} alt={label} />
-        </a>
+        <button type="button" className="thumb" onClick={() => onOpen(doc)} aria-label={`View ${label}`}>
+          {kind === "pdf" ? (
+            <span className="pdf"><Icon name="file" size={40} />PDF document<span className="small muted">Click to read</span></span>
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={doc.url} alt={label} onLoad={(e) => { if (e.currentTarget.naturalWidth === 0) setBroken(true); }} onError={() => setBroken(true)} />
+          )}
+        </button>
       )}
+      {doc?.url && !broken ? (
+        <footer>
+          {kind !== "heic" ? <button className="btn small secondary" onClick={() => onOpen(doc)}><Icon name="zoomIn" size={16} />View</button> : null}
+          <a className="btn small quiet" href={`${doc.url}&download=`}><Icon name="download" size={16} />Download</a>
+        </footer>
+      ) : null}
     </article>
+  );
+}
+
+// Full-screen viewer inside the page (no new tab): zoom and rotate photos, read PDFs.
+function Viewer({ label, doc, onClose }: { label: string; doc: Doc; onClose: () => void }) {
+  const [zoom, setZoom] = useState(1);
+  const [turn, setTurn] = useState(0);
+  const pdf = kindOf(doc.storage_path) === "pdf";
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (!pdf && (e.key === "+" || e.key === "=")) setZoom((z) => Math.min(4, z + 0.25));
+      if (!pdf && e.key === "-") setZoom((z) => Math.max(0.5, z - 0.25));
+      if (!pdf && e.key.toLowerCase() === "r") setTurn((t) => t + 90);
+    };
+    window.addEventListener("keydown", key);
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", key); document.body.style.overflow = ""; };
+  }, [onClose, pdf]);
+  return (
+    <div className="viewer" role="dialog" aria-modal="true" aria-label={label}>
+      <div className="bar">
+        <strong>{label}</strong>
+        {!pdf ? (
+          <>
+            <button onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))} aria-label="Zoom out"><Icon name="zoomOut" size={18} /></button>
+            <span className="small" style={{ minWidth: 44, textAlign: "center" }}>{Math.round(zoom * 100)}%</span>
+            <button onClick={() => setZoom((z) => Math.min(4, z + 0.25))} aria-label="Zoom in"><Icon name="zoomIn" size={18} /></button>
+            <button onClick={() => setTurn((t) => t + 90)}><Icon name="rotate" size={18} />Rotate</button>
+          </>
+        ) : null}
+        <a href={`${doc.url}&download=`}><Icon name="download" size={18} />Download</a>
+        <button onClick={onClose} aria-label="Close"><Icon name="close" size={18} />Close</button>
+      </div>
+      <div className="stage" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        {pdf ? (
+          <iframe src={doc.url} title={label} />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={doc.url} alt={label} style={{ transform: `scale(${zoom}) rotate(${turn}deg)` }} />
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -232,9 +321,7 @@ function StatusTag({ status }: { status: string }) {
   return <span className={`tag ${tone}`}>{label}</span>;
 }
 
-function BackLink() {
-  return <p><Link href="/">← Back to the queue</Link></p>;
-}
+const BACK = { href: "/verification/", label: "Verifications" };
 
 /** KDA123A shown as KDA 123A. */
 function formatPlate(plate: string) {

@@ -188,7 +188,7 @@ export default function Wallets() {
     <>
       <h1>Fees and wallets</h1>
       <p className="muted">
-        Sojona earns a fixed fee from each side when a passenger and a driver link up. Fares go straight to the driver.
+        Sojona earns a small fixed fee from each side when a passenger and a driver link up, plus the Road help and booking-link fees below. Fares go straight to the driver.
         Wallets hold fee credit only, topped up with M-Pesa, and can&apos;t be withdrawn.
         {isOwner ? " Every change here is recorded in the audit log." : " Only the platform owner can change fees or correct a wallet."}
       </p>
@@ -287,9 +287,9 @@ export default function Wallets() {
           </section>
 
           <section className="card">
-            <h2 style={{ marginTop: 0 }}>Fee per side</h2>
+            <h2 style={{ marginTop: 0 }}>Fee amounts</h2>
             <table>
-              <thead><tr><th>Service</th><th>Each side pays ({currency})</th><th>Last changed</th>{isOwner ? <th /> : null}</tr></thead>
+              <thead><tr><th>Service</th><th>Amount ({currency})</th><th>Last changed</th>{isOwner ? <th /> : null}</tr></thead>
               <tbody>
                 {fees.map((f) => (
                   <tr key={f.service}>
