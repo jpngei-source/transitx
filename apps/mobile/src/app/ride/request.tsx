@@ -118,7 +118,7 @@ export default function RequestRide() {
   return (
     <Screen>
       <PlacePicker key={`from-${pickerKey}`} label={t.ondemand.pickup} value={from} onChange={setFrom} places={places}
-        exclude={to ? [to.id] : []} />
+        exclude={to ? [to.id] : []} exact />
       {from?.id !== "here" ? (
         <View style={{ marginTop: -space.md, marginBottom: space.md, alignItems: "flex-start" }}>
           <Button variant="quiet" label={locating ? t.ondemand.locating : `⌖ ${t.ondemand.useMyLocation}`} disabled={locating}
@@ -128,7 +128,7 @@ export default function RequestRide() {
       {locationOff ? <Notice tone="warning">{t.ondemand.locationDenied}</Notice> : null}
       {from ? <LiveMap center={from} pickup={from} drivers={drivers} /> : null}
       <Field label={t.ondemand.pickupNote} placeholder={t.ondemand.pickupNotePlaceholder} value={note} onChangeText={setNote} maxLength={200} />
-      <PlacePicker label={t.ondemand.dropoff} value={to} onChange={setTo} places={places} exclude={from ? [from.id] : []} />
+      <PlacePicker label={t.ondemand.dropoff} value={to} onChange={setTo} places={places} exclude={from ? [from.id] : []} exact />
 
       {quotes && quotes.length ? (
         <>

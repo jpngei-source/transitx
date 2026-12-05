@@ -18,3 +18,13 @@ James (2026-12-05) wants passengers to see, before requesting, where riders real
 
 - Drivers' phones send positions more often, which uses more battery and data while online.
 - Riders can't fake a position by typing it. They can still choose "set location by hand" when GPS is off. Positions older than 15 minutes drop off the map, and "seen x ago" shows how fresh each one is.
+
+## Update 2026-12-05: bigger map, map styles, exact spots
+
+- The map opens at 360 points tall (was 240) and has a full-screen button.
+- Map style buttons: Map, Satellite, Terrain on Android (Google Maps). Apple Maps has no terrain view, so iPhones get Map, Satellite, Satellite + roads. The choice is remembered while the app is open.
+- Pickup and drop-off on ride requests and cargo requests can be an exact spot:
+  - typed by name ("Kapsabet Boys", "Naivas Eldoret"), looked up with the phone's own geocoder through `expo-location` (Android's system geocoder, Apple's on iPhone). No extra key or account, results limited to Kenya, 6-second time-out.
+  - or a pin: a full-screen map with a fixed centre pin, the street under it, and an optional name riders will recognise ("Green gate opposite Naivas").
+- No database change: a spot is a normal place (name up to 100 characters, inside the 120 limit, plus its coordinates).
+- The phone geocoder is thin in rural Kenya, which is why the pin is always offered. A paid places search (Google Places) can replace it later if needed.
