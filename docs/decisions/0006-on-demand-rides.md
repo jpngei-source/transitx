@@ -50,3 +50,19 @@ at home, and set off only once they have a job.
 - Cancellation fees and in-app payment through the M-Pesa till once it goes live.
 - A scheduled job to expire searches (today they expire lazily whenever rides are read).
 - Fares for other countries and cities as Sojona expands.
+
+## Update 2026-12-05: online means reachable
+
+James asked what makes a rider show as online, and how one account can both travel and provide.
+
+- Going online is still a tap on Go online; data or an open app never does it. It lasts 12 hours or
+  until Go offline.
+- The app checks in every minute while the rider is online and open (`driver_still_here`), from any
+  screen, and follows a GPS rider's position app-wide (`lib/presence.tsx`). Dispatch, the
+  "drivers nearby" count and the live map use only riders heard from in the last 5 minutes
+  (`driver_status.heard_at`). Opening the app again puts them straight back without a tap.
+- Booking a ride or asking for quotes takes the person offline first; a rider in the middle of a trip
+  can't book one. Switching Home to Travel while online asks whether to go offline.
+- A slim "You're online" bar with Go offline shows on every screen except Go online, Drive & Earn's
+  home and the ride screen.
+- Still to come: push alerts and background location, which need the Expo account and a store build.

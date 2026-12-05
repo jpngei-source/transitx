@@ -3,6 +3,7 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider } from "../auth/AuthProvider";
 import { I18nProvider, useI18n } from "../i18n";
+import { PresenceProvider } from "../lib/presence";
 import { useColors } from "../theme/tokens";
 
 function RootStack() {
@@ -65,8 +66,10 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <I18nProvider>
         <AuthProvider>
-          <StatusBar style="auto" />
-          <RootStack />
+          <PresenceProvider>
+            <StatusBar style="auto" />
+            <RootStack />
+          </PresenceProvider>
         </AuthProvider>
       </I18nProvider>
     </SafeAreaProvider>
