@@ -9,12 +9,15 @@ import type { VehicleClass } from "../../i18n/en";
 import { supabase } from "../../lib/supabase";
 import { usePlaces } from "../../lib/places";
 import { currentPosition } from "../../lib/location";
-import { formatDistance, formatMoney, newRequestKey, type Place } from "../../lib/rides";
+import { formatDistance, formatMoney, newRequestKey, placeFromParam, placeParam, type Place } from "../../lib/rides";
 import { minutes, type Quote } from "../../lib/ondemand";
 import { useWallet } from "../../lib/wallet";
 import { CLASS_ART, VehicleArt } from "../../components/VehicleArt";
 import { radius, space, type, useColors } from "../../theme/tokens";
 import { isRestricted } from "../../lib/fees";
+import { LiveMap } from "../../components/LiveMap";
+import { OtherWays } from "../../components/OtherWays";
+import { useDriversNear } from "../../lib/useDriversNear";
 
 // Request a taxi, boda boda or tuk-tuk now: where from, where to, then a fixed fare for each type.
 export default function RequestRide() {
@@ -36,12 +39,13 @@ export default function RequestRide() {
   const [requestKey] = useState(newRequestKey);
   const [pickerKey, setPickerKey] = useState(0);
   const [how, setHow] = useState<"quick" | "quotes">("quick");
+  const drivers = useDriversNear(from, choice);
 
   // Start from the search the person already made, if they came from ride sharing.
   useEffect(() => {
     if (!places) return;
-    if (params.from && !from) setFrom(places.find((p) => p.id === params.from) ?? null);
-    if (params.to && !to) setTo(places.find((p) => p.id === params.to) ?? null);
+    if (params.from && !from) setFrom(placeFromParam(params.from, places));
+    if (params.to && !to) setTo(placeFromParam(params.to, places));
   }, [places]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const useHere = async () => {
@@ -122,6 +126,7 @@ export default function RequestRide() {
         </View>
       ) : null}
       {locationOff ? <Notice tone="warning">{t.ondemand.locationDenied}</Notice> : null}
+      {from ? <LiveMap center={from} pickup={from} drivers={drivers} /> : null}
       <Field label={t.ondemand.pickupNote} placeholder={t.ondemand.pickupNotePlaceholder} value={note} onChangeText={setNote} maxLength={200} />
       <PlacePicker label={t.ondemand.dropoff} value={to} onChange={setTo} places={places} exclude={from ? [from.id] : []} />
 
@@ -194,6 +199,7 @@ export default function RequestRide() {
             : t.quotes.ask(t.ondemand.classes[chosen.vehicle_class])}
           loading={busy} onPress={() => void request()} />
       ) : null}
+      {from && to ? <View style={{ marginTop: space.lg }}><OtherWays from={from} to={to} /></View> : null}
     </Screen>
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -8,7 +8,7 @@ import { useI18n } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { usePlaces } from "../../lib/places";
 import {
-  dayLabel, formatDistance, formatKenyaDateTime, formatMoney, searchWindow, sortMatches, type SortKey, type TimeSlot,
+  dayLabel, formatDistance, formatKenyaDateTime, formatMoney, placeFromParam, placeParam, searchWindow, sortMatches, type SortKey, type TimeSlot,
 } from "../../lib/rides";
 import { space, type, useColors } from "../../theme/tokens";
 
@@ -28,8 +28,9 @@ export default function Results() {
   const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<SortKey>("best");
 
-  const from = places?.find((p) => p.id === params.from);
-  const to = places?.find((p) => p.id === params.to);
+  // Memoised: a new object on every render would re-run the search endlessly.
+  const from = useMemo(() => placeFromParam(params.from, places), [params.from, places]);
+  const to = useMemo(() => placeFromParam(params.to, places), [params.to, places]);
   const seats = Number(params.seats) || 1;
 
   const load = useCallback(async () => {
@@ -47,8 +48,9 @@ export default function Results() {
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
-  if (!places || (!rows && !error)) return <Loading />;
+  if (!places) return <Loading />;
   if (!from || !to) return <Screen><Notice tone="danger">{t.common.error}</Notice></Screen>;
+  if (!rows && !error) return <Loading />;
 
   const summary = `${from.name} → ${to.name}`;
   const sub = `${dayLabel(params.day, language)} · ${t.travel.slots[params.slot]} · ${t.drive.seatsCount(seats)}`;
@@ -78,7 +80,7 @@ export default function Results() {
           <EmptyState icon="car-outline" title={t.travel.noneTitle} hint={t.travel.noneHint} />
           {/* Nobody is sharing this route: offer a taxi, boda boda or tuk-tuk right now instead. */}
           <View style={{ gap: space.sm }}>
-            <Button label={t.ondemand.tryNow} onPress={() => router.push({ pathname: "/ride/request", params: { from: from!.id, to: to!.id } })} />
+            <Button label={t.ondemand.tryNow} onPress={() => router.push({ pathname: "/ride/request", params: { from: placeParam(from!), to: placeParam(to!) } })} />
             <Button variant="secondary" label={t.travel.changeSearch} onPress={() => router.back()} />
           </View>
         </>
@@ -91,7 +93,7 @@ export default function Results() {
             <Pressable
               key={m.journey_id}
               accessibilityRole="button"
-              onPress={() => router.push({ pathname: "/travel/ride/[id]", params: { id: m.journey_id, from: from.id, to: to.id, seats: String(seats), eta: m.pickup_eta } })}
+              onPress={() => router.push({ pathname: "/travel/ride/[id]", params: { id: m.journey_id, from: placeParam(from), to: placeParam(to), seats: String(seats), eta: m.pickup_eta } })}
               style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1, marginBottom: space.md })}
             >
               <ResultCard m={m} />

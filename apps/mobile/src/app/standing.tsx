@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Button, Card, Field, Loading, Notice, Screen, SectionTitle } from "../components/ui";
@@ -23,6 +23,7 @@ export default function StandingScreen() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "info" | "danger"; text: string } | null>(null);
+  const [showRules, setShowRules] = useState(false);
 
   useFocusEffect(useCallback(() => { void reload(); }, [reload]));
 
@@ -139,21 +140,20 @@ export default function StandingScreen() {
         </>
       ) : null}
 
-      {/* How it works, always visible so nobody is surprised. */}
-      <SectionTitle>{s.rulesTitle}</SectionTitle>
-      <Card>
-        {RULES.map((r, i) => (
-          <View key={r} style={{ flexDirection: "row", gap: space.sm, marginTop: i === 0 ? 0 : space.md }}>
-            <Ionicons name="ellipse" size={8} color={c.textMuted} style={{ marginTop: 6 }} />
-            <View style={{ flex: 1 }}>
-              <Text style={[type.small, { color: c.text }]}>{s.rules[r]}</Text>
-              <Text style={[type.small, { color: c.textMuted }]}>{s.ruleLimits[i]}</Text>
-            </View>
-          </View>
-        ))}
-        <Text style={[type.small, { color: c.textSoft, marginTop: space.md }]}>{s.steps}</Text>
-        <Text style={[type.small, { color: c.textMuted, marginTop: space.md }]}>{s.why}</Text>
-      </Card>
+      {/* How the checks work: one tap away for anyone who wants to know, out of the way for everyone else. */}
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: showRules }} onPress={() => setShowRules((v) => !v)}
+        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: space.xl, opacity: pressed ? 0.7 : 1 })}>
+        <Ionicons name="information-circle-outline" size={18} color={c.brand} />
+        <Text style={[type.small, { color: c.brand, fontWeight: "600" }]}>{showRules ? s.hideHowItWorks : s.howItWorks}</Text>
+      </Pressable>
+      {showRules ? (
+        <Card style={{ marginTop: space.sm }}>
+          {RULES.map((r, i) => (
+            <Text key={r} style={[type.small, { color: c.text, marginTop: i === 0 ? 0 : space.xs }]}>{`• ${s.rules[r]} (${s.ruleLimits[i]})`}</Text>
+          ))}
+          <Text style={[type.small, { color: c.textSoft, marginTop: space.sm }]}>{s.steps}</Text>
+        </Card>
+      ) : null}
     </Screen>
   );
 }

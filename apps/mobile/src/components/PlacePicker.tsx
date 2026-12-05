@@ -43,13 +43,17 @@ export function PlacePicker({ label, value, onChange, places, exclude = [], onRe
     let active = true;
     setSearching(true);
     const timer = setTimeout(() => {
-      void searchPlaces(q, near, 8).then((r) => {
-        if (!active) return;
-        setFound(r);
-        setSearching(false);
-      });
+      void searchPlaces(q, near, 8)
+        .catch(() => [] as FoundPlace[])
+        .then((r) => {
+          if (!active) return;
+          setFound(r);
+          setSearching(false);
+        });
     }, q ? 250 : 0);
-    return () => { active = false; clearTimeout(timer); setSearching(false); };
+    // A slow or lost connection must never leave "Searching…" on screen: give an answer after 8 seconds.
+    const giveUp = setTimeout(() => { if (active) setSearching(false); }, 8000);
+    return () => { active = false; clearTimeout(timer); clearTimeout(giveUp); setSearching(false); };
   }, [open, query, near]);
 
   if (value && !editing) {
@@ -97,7 +101,7 @@ export function PlacePicker({ label, value, onChange, places, exclude = [], onRe
       {open ? (
       <View style={[styles.list, { borderColor: c.border, backgroundColor: c.surface }]}>
         {matches.length === 0 ? (
-          <Text style={[type.small, { color: c.textMuted, padding: space.md }]}>{searching ? t.drive.searchingPlaces : t.drive.noPlaceMatch}</Text>
+          <Text style={[type.small, { color: c.textMuted, padding: space.md }]}>{searching ? t.drive.searchingPlaces : query.trim() ? t.drive.noPlaceNamed(query.trim()) : t.drive.noPlaceMatch}</Text>
         ) : (
           matches.map((p, i) => (
             <Pressable

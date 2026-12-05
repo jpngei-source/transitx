@@ -7,7 +7,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { useI18n } from "../../i18n";
 import { isBackendConfigured } from "../../lib/supabase";
 import { usePlaces } from "../../lib/places";
-import { dayLabel, searchWindow, upcomingDays, type Place, type TimeSlot } from "../../lib/rides";
+import { dayLabel, placeParam, searchWindow, upcomingDays, type Place, type TimeSlot } from "../../lib/rides";
 import { space, type, useColors } from "../../theme/tokens";
 
 const SLOTS: TimeSlot[] = ["any", "morning", "afternoon", "evening"];
@@ -50,7 +50,7 @@ export default function Search() {
     if (from.id === to.id) return setError(t.travel.samePlace);
     if (!searchWindow(day, slot)) return setError(t.travel.slotOver);
     setError(null);
-    router.push({ pathname: "/travel/results", params: { from: from.id, to: to.id, day, slot, seats: String(seats) } });
+    router.push({ pathname: "/travel/results", params: { from: placeParam(from), to: placeParam(to), day, slot, seats: String(seats) } });
   };
 
   return (
