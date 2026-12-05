@@ -55,7 +55,9 @@ export default function Overview() {
   const week = n.days.slice(-7).reduce((s, x) => s + x.net_minor, 0);
   const max = Math.max(1, ...n.days.map((x) => x.net_minor));
   const waiting = attention.verifications + attention.accounts + attention.safety + attention.topUps;
-  const first = admin.name.split(" ")[0];
+  // A first name to greet, unless the profile name is an email or just the brand name.
+  const firstWord = admin.name.split(" ")[0];
+  const first = firstWord.includes("@") || /^(sojona|administrator)$/i.test(firstWord) ? "" : firstWord;
 
   const todos: { href: string; icon: IconName; title: string; n: number; none: string; some: string; hot?: boolean }[] = [
     { href: "/safety/", icon: "alert", title: "Safety alerts", n: attention.safety, none: "No open alerts", some: "Someone pressed SOS. Act first.", hot: true },
