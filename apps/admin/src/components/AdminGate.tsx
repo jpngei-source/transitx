@@ -2,6 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Icon, type IconName } from "@/components/Icon";
 import type { Session } from "@supabase/supabase-js";
 import { isConfigured, supabase } from "@/lib/supabase";
 import { ROLE_LABELS } from "@/lib/format";
@@ -252,7 +254,7 @@ function Centered({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="centered">
       <div className="panel">
-        <div className="brand">Sojona <span>Admin</span></div>
+        <div className="brand"><span className="logo">S</span>Sojona <span>Admin</span></div>
         <h1>{title}</h1>
         {children}
       </div>
@@ -260,33 +262,103 @@ function Centered({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+type NavItem = { href: string; label: string; icon: IconName; count?: number; show?: boolean };
+
+// The side menu groups pages by what the administrator is doing: work waiting for a decision,
+// money and prices, and settings. Red counts show what needs attention now.
 function Shell({ admin, onSignOut, children }: { admin: Admin; onSignOut: () => void; children: ReactNode }) {
   const isOwner = admin.role === "platform_owner";
   const canReview = admin.role !== "support";
   const canAudit = admin.role === "platform_owner" || admin.role === "admin";
+  const counts = useAttention();
+  const path = usePathname() ?? "/";
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [path]);
+
+  const groups: { title?: string; items: NavItem[] }[] = [
+    { items: [{ href: "/", label: "Overview", icon: "home" }] },
+    { title: "To review", items: [
+      { href: "/verification/", label: "Verifications", icon: "idcard", count: counts.verifications, show: canReview },
+      { href: "/accounts/", label: "Account reviews", icon: "flag", count: counts.accounts },
+      { href: "/safety/", label: "Safety alerts", icon: "alert", count: counts.safety },
+      { href: "/top-ups/", label: "Top-ups to confirm", icon: "phone", count: counts.topUps },
+    ] },
+    { title: "Money", items: [
+      { href: "/wallets/", label: "Fees & wallets", icon: "wallet" },
+      { href: "/fares/", label: "Fares", icon: "car" },
+      { href: "/promotions/", label: "Pilot & promotions", icon: "gift" },
+    ] },
+    { title: "Settings", items: [
+      { href: "/sign-in-codes/", label: "Sign-in codes", icon: "key" },
+      { href: "/admins/", label: "Administrators", icon: "users", show: isOwner },
+      { href: "/audit/", label: "Audit log", icon: "list", show: canAudit },
+    ] },
+  ];
+  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href) || (href === "/verification/" && path.startsWith("/submission")));
+  const initials = admin.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+
   return (
-    <div className="shell">
-      <header className="topbar">
-        <Link href="/" className="brand">Sojona <span>Admin</span></Link>
-        <nav>
-          {canReview ? <Link href="/">Verification queue</Link> : null}
-          <Link href="/safety/">Safety alerts</Link>
-          <Link href="/fares/">Fares</Link>
-          <Link href="/wallets/">Fees &amp; wallets</Link>
-          <Link href="/promotions/">Pilot &amp; promotions</Link>
-          <Link href="/top-ups/">Send Money top-ups</Link>
-          <Link href="/accounts/">Account reviews</Link>
-          <Link href="/sign-in-codes/">Sign-in codes</Link>
-          {canAudit ? <Link href="/audit/">Audit log</Link> : null}
-          {isOwner ? <Link href="/admins/">Administrators</Link> : null}
-        </nav>
-        <div className="who">
-          <span>{admin.name}</span>
-          <span className="tag">{ROLE_LABELS[admin.role]}</span>
-          <button className="btn quiet" onClick={onSignOut}>Sign out</button>
+    <div className={`shell${open ? " open" : ""}`}>
+      <aside className="sidebar" aria-label="Main menu">
+        <Link href="/" className="brand"><span className="logo">S</span>Sojona <span>Admin</span></Link>
+        {groups.map((g, i) => (
+          <nav key={i} className="navgroup" aria-label={g.title ?? "Overview"}>
+            {g.title ? <p>{g.title}</p> : null}
+            {g.items.filter((x) => x.show !== false).map((x) => (
+              <Link key={x.href} href={x.href} className="navlink" aria-current={active(x.href) ? "page" : undefined}>
+                <Icon name={x.icon} size={19} />
+                {x.label}
+                {x.count ? <span className="count" aria-label={`${x.count} waiting`}>{x.count > 99 ? "99+" : x.count}</span> : null}
+              </Link>
+            ))}
+          </nav>
+        ))}
+        <div className="me">
+          <span className="avatar" aria-hidden="true">{initials || "A"}</span>
+          <div className="who"><strong>{admin.name}</strong><span>{ROLE_LABELS[admin.role]}</span></div>
+          <button onClick={onSignOut} title="Sign out" aria-label="Sign out"><Icon name="out" size={19} /></button>
         </div>
-      </header>
-      <main className="content">{children}</main>
+      </aside>
+      <div className="scrim" onClick={() => setOpen(false)} aria-hidden="true" />
+      <div style={{ minWidth: 0 }}>
+        <header className="mobilebar">
+          <button onClick={() => setOpen(true)} aria-label="Open menu"><Icon name="menu" size={22} /></button>
+          <Link href="/" className="brand"><span className="logo">S</span>Sojona <span>Admin</span></Link>
+        </header>
+        <main className="content">
+          <AttentionContext.Provider value={counts}>{children}</AttentionContext.Provider>
+        </main>
+      </div>
     </div>
   );
+}
+
+export type Attention = { verifications: number; accounts: number; safety: number; topUps: number; refresh: () => void };
+const AttentionContext = createContext<Attention>({ verifications: 0, accounts: 0, safety: 0, topUps: 0, refresh: () => undefined });
+/** How many items wait in each review list. Pages call refresh() after a decision. */
+export const useAttentionCounts = () => useContext(AttentionContext);
+
+function useAttention(): Attention {
+  const [n, setN] = useState({ verifications: 0, accounts: 0, safety: 0, topUps: 0 });
+  const load = useCallback(async () => {
+    const db = supabase!;
+    const [v, a, s, t] = await Promise.all([
+      db.from("verification_submissions").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      db.rpc("admin_abuse_cases", { p_status: "waiting" }),
+      db.rpc("open_sos_alerts"),
+      db.rpc("pending_send_money_topups"),
+    ]);
+    setN({
+      verifications: v.count ?? 0,
+      accounts: Array.isArray(a.data) ? a.data.length : 0,
+      safety: Array.isArray(s.data) ? s.data.length : 0,
+      topUps: Array.isArray(t.data) ? t.data.length : 0,
+    });
+  }, []);
+  useEffect(() => {
+    void load();
+    const timer = setInterval(() => void load(), 60_000);
+    return () => clearInterval(timer);
+  }, [load]);
+  return { ...n, refresh: () => void load() };
 }
