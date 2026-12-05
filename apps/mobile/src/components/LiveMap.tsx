@@ -20,10 +20,11 @@ const PARKED = "#6B7280";
  * which way they're heading), the pickup, and optionally the driver who accepted the ride. It can be
  * opened full screen, and shown as a map, satellite photo or terrain.
  */
-export function LiveMap({ center, drivers, pickup, myDriver, height = 360, showSummary = true }: {
+export function LiveMap({ center, drivers, pickup, dropoff, myDriver, height = 360, showSummary = true }: {
   center: Point;
   drivers?: NearDriver[] | null;
   pickup?: Point | null;
+  dropoff?: Point | null;
   myDriver?: (Point & { label?: string }) | null;
   height?: number;
   showSummary?: boolean;
@@ -51,6 +52,9 @@ export function LiveMap({ center, drivers, pickup, myDriver, height = 360, showS
       toolbarEnabled={false} accessibilityLabel={m.title}>
       {pickup ? (
         <Marker coordinate={{ latitude: pickup.lat, longitude: pickup.lng }} title={m.pickup} pinColor={c.brand} />
+      ) : null}
+      {dropoff ? (
+        <Marker coordinate={{ latitude: dropoff.lat, longitude: dropoff.lng }} title={m.dropoff} pinColor={c.danger} />
       ) : null}
       {myDriver ? (
         <Marker coordinate={{ latitude: myDriver.lat, longitude: myDriver.lng }} title={myDriver.label ?? m.yourDriver}

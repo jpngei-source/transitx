@@ -450,6 +450,12 @@ export const sw: Strings = {
   },
   ondemand: {
     title: "Safiri sasa",
+    inTrip: {
+      toGo: (distance: string, place: string) => `${distance} hadi ${place}`,
+      onTheWay: (place: string) => `Njiani kuelekea ${place}`,
+      hint: "Kitone cha bluu ni wewe, kutoka GPS ya simu yako. Dereva akielekea njia isiyo sahihi, tumia Usalama hapa chini.",
+      follow: "Fuata njia kwenye Google Maps",
+    },
     classes: { car: "Teksi", motorbike: "Boda boda", tuktuk: "Tuk-tuk" } as Record<VehicleClass, string>,
     ways: {
       title: "Njia za kufika huko",
@@ -491,6 +497,7 @@ export const sw: Strings = {
       legendParked: "Huru, ameegesha",
       legendBusy: "Ana mteja",
       pickup: "Mahali pa kuchukuliwa",
+      dropoff: "Mahali pa kushukishwa",
       yourDriver: "Dereva wako",
       liveNote: "Mahali dereva wako alipo husasishwa moja kwa moja kutoka GPS ya simu yake.",
       modeLabel: "Aina ya ramani",
@@ -909,6 +916,13 @@ export const sw: Strings = {
     removeTrip: "Ondoa",
     tripLine: (from: string, to: string, day: string, kg: string) => `${from} → ${to} · ${day} · ${kg} wazi`,
     tripInvalid: "Chagua sehemu zote mbili, gari na nafasi uliyo nayo, hadi uwezo wake.",
+  },
+  nav: {
+    toPickup: (place: string) => `Elekea mahali pa kuchukua: ${place}`,
+    toDropoff: (place: string) => `Elekea mahali pa kushukisha: ${place}`,
+    walkToPickup: (place: string) => `Maelekezo ya kufika mahali pa kuchukuliwa: ${place}`,
+    toCollection: (place: string) => `Elekea mahali pa kuchukua mzigo: ${place}`,
+    toDelivery: (place: string) => `Elekea mahali pa kufikisha mzigo: ${place}`,
   },
   roadHelp: {
     title: "Msaada barabarani",

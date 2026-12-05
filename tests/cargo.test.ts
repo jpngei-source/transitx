@@ -169,6 +169,11 @@ describe("cargo requests, quotes and jobs", () => {
     assert.deepEqual([j.status, Number(j.agreed_minor) / 100, j.provider_phone, j.plate], ["agreed", 13500, "254711000030", "KCX101A"]);
     assert.equal((await job(db, mwangi, jobId)).owner_phone, "254711000040");
     assert.equal(await asUser(db, achieng, () => rows(db, `select * from public.cargo_job_details($1)`, [jobId])).then((r) => r.length), 0);
+    const pts = await asUser(db, mwangi, () => one<{ pickup_name: string; dropoff_name: string; pickup_lat: number }>(db,
+      `select * from public.trip_points('cargo_job', $1)`, [jobId]));
+    assert.ok(pts.pickup_name && pts.dropoff_name && typeof pts.pickup_lat === "number", "the transporter can navigate to collection and delivery");
+    assert.equal((await asUser(db, shopkeeper, () => rows(db, `select * from public.trip_points('cargo_job', $1)`, [jobId]))).length, 1);
+    assert.equal((await asUser(db, achieng, () => rows(db, `select * from public.trip_points('cargo_job', $1)`, [jobId]))).length, 0);
     assert.equal(Number((await one<{ n: string }>(db, `select count(*) n from public.abuse_signals where rule = 'abandoned_negotiation'`)).n), 0,
       "losing to another transporter is not an abandoned negotiation");
 

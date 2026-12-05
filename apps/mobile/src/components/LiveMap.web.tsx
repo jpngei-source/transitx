@@ -5,14 +5,15 @@ import { summariseDrivers, type NearDriver } from "../lib/ondemand";
 import { space, type, useColors } from "../theme/tokens";
 
 /** The web preview has no native map: show the same counts as text. */
-export function LiveMap({ drivers }: {
-  center: Point; drivers?: NearDriver[] | null; pickup?: Point | null; myDriver?: (Point & { label?: string }) | null;
+export function LiveMap({ drivers, showSummary = true }: {
+  center: Point; drivers?: NearDriver[] | null; pickup?: Point | null; dropoff?: Point | null; myDriver?: (Point & { label?: string }) | null;
   height?: number; showSummary?: boolean;
 }) {
   const c = useColors();
   const { t } = useI18n();
   const m = t.ondemand.map;
   const sum = summariseDrivers(drivers ?? []);
+  if (!showSummary) return null;
   return (
     <View style={{ marginBottom: space.lg }}>
       <Text style={[type.small, { color: c.textSoft }]}>

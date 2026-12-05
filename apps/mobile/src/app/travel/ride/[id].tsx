@@ -11,6 +11,7 @@ import { displayKenyanPhone } from "../../../lib/phone";
 import { displayPlate, formatKenyaDateTime, formatMoney, newRequestKey, placeFromParam } from "../../../lib/rides";
 import { feeProblem, useWallet, type FeeProblem } from "../../../lib/wallet";
 import { priceToMinor } from "../../../lib/quotes";
+import { openTripDirections } from "../../../lib/navigation";
 import { space, type, useColors } from "../../../theme/tokens";
 
 type BookingStatus = keyof Strings["travel"]["statuses"];
@@ -218,6 +219,10 @@ export default function Ride() {
           {live ? (
             <View style={{ marginTop: space.lg }}>
               <View style={{ marginBottom: space.md, gap: space.sm }}>
+                {ride.my_booking_status === "confirmed" ? (
+                  <Button label={t.nav.walkToPickup(booking.pickup_name)}
+                    onPress={() => void openTripDirections("booking", booking.id, "pickup").then((e) => { if (e) setFailure(e); })} />
+                ) : null}
                 <Button variant="secondary" label={t.chat.messageDriver} onPress={() => router.push({ pathname: "/chat/[booking]", params: { booking: booking.id } })} />
                 <Button variant="secondary" label={t.safety.open} onPress={() => router.push({ pathname: "/safety/[journey]", params: { journey: ride.journey_id } })} />
               </View>

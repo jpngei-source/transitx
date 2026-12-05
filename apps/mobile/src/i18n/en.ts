@@ -470,6 +470,12 @@ export const en = {
   },
   ondemand: {
     title: "Ride now",
+    inTrip: {
+      toGo: (distance: string, place: string) => `${distance} to ${place}`,
+      onTheWay: (place: string) => `On the way to ${place}`,
+      hint: "The blue dot is you, from your phone's GPS. If the driver goes the wrong way, use Safety below.",
+      follow: "Follow the route in Google Maps",
+    },
     classes: { car: "Taxi", motorbike: "Boda boda", tuktuk: "Tuk-tuk" } as Record<VehicleClass, string>,
     ways: {
       title: "Ways to get there",
@@ -511,6 +517,7 @@ export const en = {
       legendParked: "Free, parked",
       legendBusy: "With a customer",
       pickup: "Pickup",
+      dropoff: "Drop-off",
       yourDriver: "Your driver",
       liveNote: "Your driver's position updates live, straight from their phone's GPS.",
       modeLabel: "Map style",
@@ -932,6 +939,13 @@ export const en = {
     removeTrip: "Remove",
     tripLine: (from: string, to: string, day: string, kg: string) => `${from} → ${to} · ${day} · ${kg} free`,
     tripInvalid: "Choose both places, a vehicle and the space you have, up to its capacity.",
+  },
+  nav: {
+    toPickup: (place: string) => `Navigate to pickup: ${place}`,
+    toDropoff: (place: string) => `Navigate to drop-off: ${place}`,
+    walkToPickup: (place: string) => `Directions to your pickup: ${place}`,
+    toCollection: (place: string) => `Navigate to collection: ${place}`,
+    toDelivery: (place: string) => `Navigate to delivery: ${place}`,
   },
   roadHelp: {
     title: "Road help",

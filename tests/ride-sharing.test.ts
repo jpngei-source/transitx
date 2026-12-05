@@ -243,6 +243,15 @@ describe("ride sharing", () => {
   test("when the driver cancels, every passenger's booking is cancelled", async () => {
     const b = await request(db, amina, journey, 1, "amina-request-0003");
     await asUser(db, driver, () => db.query(`select public.respond_to_booking($1, true)`, [b]));
+    // Navigation: both people on the booking get the exact pickup and drop-off points; nobody else does.
+    type Pts = { pickup_lat: number; pickup_lng: number; dropoff_lat: number; dropoff_lng: number };
+    for (const who of [amina, driver]) {
+      const pts = await asUser(db, who, () => one<Pts>(db, `select * from public.trip_points('booking', $1)`, [b]));
+      assert.deepEqual([pts.pickup_lat, pts.pickup_lng, pts.dropoff_lat, pts.dropoff_lng].map((x) => Number(x.toFixed(4))),
+        [ROYSAMBU.lat, ROYSAMBU.lng, JUJA.lat, JUJA.lng]);
+    }
+    assert.equal((await asUser(db, brian, () => rows(db, `select * from public.trip_points('booking', $1)`, [b]))).length, 0);
+    await assert.rejects(asUser(db, amina, () => db.query(`select * from public.trip_points('ride', $1)`, [b])), /Unknown kind/);
     await assert.rejects(asUser(db, amina, () => db.query(`select public.cancel_journey($1)`, [journey])), /Journey not found/);
     const affected = await asUser(db, driver, async () =>
       (await one<{ n: number }>(db, `select public.cancel_journey($1, 'Car broke down') n`, [journey])).n);

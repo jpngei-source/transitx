@@ -9,6 +9,7 @@ import { supabase, uniqueTopic } from "../../../lib/supabase";
 import { displayPlate, formatDistance, formatKenyaDateTime, formatMoney } from "../../../lib/rides";
 import { displayKenyanPhone } from "../../../lib/phone";
 import type { CargoJob, CargoJobStatus } from "../../../lib/cargo";
+import { openTripDirections } from "../../../lib/navigation";
 import { space, type, useColors } from "../../../theme/tokens";
 
 const STEPS: CargoJobStatus[] = ["agreed", "collected", "delivered"];
@@ -130,13 +131,17 @@ export default function CargoJobScreen() {
       {failure ? <View style={{ marginTop: space.md }}><Notice tone="danger">{failure}</Notice></View> : null}
 
       {provider && job.status === "agreed" ? (
-        <View style={{ marginTop: space.lg }}>
+        <View style={{ marginTop: space.lg, gap: space.sm }}>
+          <Button variant="secondary" label={t.nav.toCollection(job.pickup_name)}
+            onPress={() => void openTripDirections("cargo_job", job.job_id, "pickup").then((e) => { if (e) setFailure(e); })} />
           <Button label={s.collected} loading={busy === "collected"}
             onPress={() => void run("collected", () => supabase!.rpc("advance_cargo_job", { p_job: job.job_id, p_to: "collected" }))} />
         </View>
       ) : null}
       {provider && job.status === "collected" ? (
-        <View style={{ marginTop: space.lg }}>
+        <View style={{ marginTop: space.lg, gap: space.sm }}>
+          <Button variant="secondary" label={t.nav.toDelivery(job.dropoff_name)}
+            onPress={() => void openTripDirections("cargo_job", job.job_id, "dropoff").then((e) => { if (e) setFailure(e); })} />
           <Button label={s.delivered} loading={busy === "delivered"}
             onPress={() => void run("delivered", () => supabase!.rpc("advance_cargo_job", { p_job: job.job_id, p_to: "delivered" }))} />
         </View>
