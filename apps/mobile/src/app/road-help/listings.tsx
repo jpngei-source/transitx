@@ -128,6 +128,10 @@ export default function RoadHelpListings() {
       {message?.topUp ? <Button variant="secondary" label={r.topUp} onPress={() => router.push("/wallet")} /> : null}
       {message && isRestricted(message.text) ? <Button variant="quiet" label={t.standing.seeStanding} onPress={() => router.push("/standing")} /> : null}
 
+      {rows.length ? (
+        <Button variant="secondary" label={r.requests.entry} onPress={() => router.push("/road-help/requests")} />
+      ) : null}
+
       {anyListed ? (
         <Card style={{ marginBottom: space.lg }}>
           <Text style={[type.subheading, { color: c.text, marginBottom: space.sm }]}>{r.onlineTitle}</Text>

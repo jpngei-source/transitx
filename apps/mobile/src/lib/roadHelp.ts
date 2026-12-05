@@ -21,6 +21,21 @@ export type MyRoadHelpListing = {
   lat: number; lng: number; notes: string | null; hours: string | null; paid_until: string | null; online: boolean; hidden_by_admin: boolean;
 };
 
+/** The person in trouble's latest request, one row per offer (see my_road_help_request). */
+export type MyRoadHelpRequestRow = {
+  request_id: string; category: RoadHelpCategory; note: string | null; location_name: string | null; status: "open" | "matched";
+  created_at: string; expires_at: string; offer_id: string | null; offer_status: "offered" | "accepted" | null;
+  listing_name: string | null; listing_category: RoadHelpCategory | null; distance_m: number | null; online: boolean | null;
+  paid_listing: boolean | null; phone: string | null; phone2: string | null; lat: number | null; lng: number | null;
+};
+
+/** A request a business can answer (see road_help_requests_near). */
+export type RoadHelpRequestSeen = {
+  request_id: string; category: RoadHelpCategory; note: string | null; location_name: string | null; lat: number; lng: number;
+  distance_m: number; created_at: string; expires_at: string; requester_name: string; listing_id: string; listing_name: string;
+  match_fee_minor: number; my_offer: "offered" | "accepted" | "not_chosen" | "withdrawn" | null; requester_phone: string | null;
+};
+
 /**
  * Public emergency numbers, always free to call. 999 and 112 reach Kenya's emergency services;
  * 1199 is the Kenya Red Cross toll-free line (ambulance and emergency help).

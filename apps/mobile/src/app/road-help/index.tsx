@@ -127,6 +127,14 @@ export default function RoadHelp() {
       <ChipGroup<Filter> label={r.title} scroll value={filter} onChange={setFilter}
         options={[{ value: "all" as Filter, label: r.all }, ...ROAD_HELP_CATEGORIES.map((k) => ({ value: k as Filter, label: r.categories[k] }))]} />
 
+      {/* Or let nearby businesses come to you. */}
+      <Card style={{ marginBottom: space.lg }}>
+        <Text style={[type.subheading, { color: c.text }]}>{r.ask.entryTitle}</Text>
+        <Text style={[type.small, { color: c.textSoft, marginTop: space.xs, marginBottom: space.md }]}>{r.ask.entryHint}</Text>
+        <Button variant="secondary" label={r.ask.entryButton}
+          onPress={() => router.push({ pathname: "/road-help/ask", params: filter === "all" ? {} : { category: filter } })} />
+      </Card>
+
       {!center ? null : rows === null && !failure ? <Loading /> : (
         <>
           {rows && rows.length ? <RoadHelpMap center={center} rows={rows} /> : null}

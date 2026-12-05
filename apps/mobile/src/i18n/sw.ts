@@ -1,6 +1,10 @@
 // Kiswahili. To be reviewed by a native speaker before public launch.
 import type { AbuseRule, CargoType, NoticeData, Strings, TripText, VehicleClass } from "./en";
 
+const swHelp: Record<string, string> = {
+  mechanic: "fundi wa magari", spare_parts: "vipuri", towing: "gari la kuvuta", tyre_repair: "fundi wa tairi", fuel: "mafuta", hospital: "hospitali", ambulance: "ambulensi",
+};
+
 // Tarehe na saa kwa saa za Kenya, kama formatKenyaDateTime katika lib/rides.
 const when = (iso?: string) => {
   if (!iso) return "";
@@ -184,6 +188,11 @@ export const sw: Strings = {
       transit_booked: (d: NoticeData) => `${d.passenger_name} amehifadhi ${viti(d.seats)} kwenye ${d.route}: ${d.pickup} hadi ${d.dropoff}, ${when(d.when)}.`,
       transit_booking_cancelled: (d: NoticeData) => `${d.passenger_name} ameghairi ${viti(d.seats)} kutoka ${d.pickup}, ${when(d.when)}. Ada yako imerudi kwenye pochi.`,
       transit_cancelled: (d: NoticeData) => `Safari yako ya ${d.route} kutoka ${d.pickup}, ${when(d.when)}, imeghairiwa na mwendeshaji.${d.reason ? ` “${d.reason}”` : ""} Ada yako ya Sojona imerudi kwenye pochi.`,
+      road_help_requested: (d: NoticeData) =>
+        `${d.name ?? "Mtu"} anahitaji ${(swHelp[d.category ?? ""] ?? "msaada")}${d.distance_m != null ? `, karibu ${d.distance_m < 1000 ? `mita ${d.distance_m}` : `km ${(d.distance_m / 1000).toFixed(1)}`} kutoka kwako` : ""}${d.note ? `: “${d.note}”` : "."} Jitolee kusaidia.`,
+      road_help_offered: (d: NoticeData) => `${d.provider_name} anaweza kukusaidia. Fungua Msaada barabarani uchague.`,
+      road_help_matched: (d: NoticeData) =>
+        `${d.name} amekuchagua${d.place ? ` huko ${d.place}` : ""}. Mpigie kwa ${d.phone ? `0${d.phone.slice(3)}` : "nambari iliyo kwenye Msaada barabarani"}.`,
       sos_raised: (d: NoticeData) =>
         `SOS kutoka kwa ${d.name}${d.role ? `, ${d.role === "driver" ? "dereva" : "abiria"}` : ""}${d.phone ? ` (0${d.phone.slice(3)})` : ""}. Mpigie sasa.`,
     },
@@ -964,6 +973,51 @@ export const sw: Strings = {
     needName: "Andika jina la biashara.",
     phoneInvalid: "Andika nambari ya simu ya Kenya, kama 0712 345 678.",
     needSpot: "Chagua mahali ulipo kwa kawaida.",
+    ask: {
+      title: "Omba msaada",
+      entryTitle: "Msaada ukufikie",
+      entryHint: "Waambie wafanyabiashara walio karibu kilichotokea. Watajitolea kusaidia, nawe uchague mmoja.",
+      entryButton: "Omba wafanyabiashara walio karibu",
+      intro: (fee: string | null) =>
+        `Waambie wafanyabiashara walio karibu unachohitaji. Watajitolea kusaidia, nawe uchague mmoja. ${fee ? `Ukichagua, unalipa ${fee} na mnaonana nambari za simu. Kama tayari umelipia mawasiliano leo, ni bure.` : "Ukichagua, mnaonana nambari za simu."}`,
+      what: "Unahitaji nini?",
+      usingLocation: "Tunatumia mahali ulipo sasa",
+      note: "Nini kimetokea? (si lazima)",
+      notePlaceholder: "mf. Injini haiwaki, niko karibu na kituo cha Shell",
+      send: "Omba msaada",
+      waitingTitle: (kind: string) => `Unaomba: ${kind}`,
+      waitingHint: "Wafanyabiashara walio karibu wamearifiwa. Ofa zitaonekana hapa. Ombi lako litakaa wazi kwa saa 3.",
+      offers: (n: number) => (n === 1 ? "Mfanyabiashara 1 anaweza kusaidia" : `Wafanyabiashara ${n} wanaweza kusaidia`),
+      noOffersYet: "Tunasubiri ofa…",
+      noOffersHint: "Kwa kawaida huchukua dakika chache. Kama ni dharura, mpigie mfanyabiashara kwenye orodha au nambari ya dharura.",
+      choose: (fee: string) => `Chagua · ${fee}`,
+      chooseFree: "Chagua",
+      chooseHint: "Unalipia tu yule unayemchagua, na hilo linafungua mawasiliano yote ya Msaada barabarani kwa saa 24 pia.",
+      chooseHintPaid: "Mawasiliano tayari yako wazi kwako leo, kwa hivyo kuchagua ni bure.",
+      cancel: "Sihitaji msaada tena",
+      orCall: "Mpigie mfanyabiashara kwenye orodha badala yake",
+      matched: "Mmeunganishwa",
+      matchedHint: "Wao pia wana nambari yako. Kubalianeni bei moja kwa moja.",
+      askAgain: "Omba kitu kingine",
+    },
+    requests: {
+      title: "Watu wanaohitaji msaada",
+      entry: "Ona watu wanaohitaji msaada karibu nawe",
+      intro: "Watu walio karibu na biashara zako wanaohitaji msaada unaotoa. Jitolee kusaidia; wakikuchagua, utaona nambari yao.",
+      none: "Hakuna anayehitaji msaada karibu sasa hivi",
+      noneHint: "Maombi mapya yataonekana hapa na kwenye ujumbe wako.",
+      needs: (name: string, kind: string) => `${name} · ${kind}`,
+      forListing: (name: string) => `kwa ${name}`,
+      minutesAgo: (m: number) => (m <= 1 ? "sasa hivi" : `dakika ${m} zilizopita`),
+      hoursAgo: (h: number) => (h === 1 ? "saa 1 iliyopita" : `saa ${h} zilizopita`),
+      offer: (fee: string) => `Jitolee kusaidia · ${fee} ukichaguliwa`,
+      offerFree: "Jitolee kusaidia",
+      offerHint: (fee: string) => `Biashara yako haijalipiwa mwezi huu, kwa hivyo unalipa ${fee} tu wakikuchagua. Lipia mwezi na kuunganishwa ni bure.`,
+      offerFreeHint: "Bure kwa sababu biashara yako imelipiwa.",
+      offered: "Umejitolea kusaidia. Tunasubiri wachague.",
+      withdraw: "Ondoa ofa yangu",
+      chosen: "Wamekuchagua. Wapigie sasa.",
+    },
   },
   transit: {
     title: "Basi na matatu",
