@@ -53,7 +53,9 @@ export default function Results() {
   if (!rows && !error) return <Loading />;
 
   const summary = `${from.name} → ${to.name}`;
-  const sub = `${dayLabel(params.day, language)} · ${t.travel.slots[params.slot]} · ${t.drive.seatsCount(seats)}`;
+  const sub = params.slot === "now"
+    ? `${t.travel.slots.now} · ${t.drive.seatsCount(seats)}`
+    : `${dayLabel(params.day, language)} · ${t.travel.slots[params.slot]} · ${t.drive.seatsCount(seats)}`;
 
   return (
     <Screen>
@@ -81,6 +83,10 @@ export default function Results() {
           {/* Nobody is sharing this route: offer a taxi, boda boda or tuk-tuk right now instead. */}
           <View style={{ gap: space.sm }}>
             <Button label={t.ondemand.tryNow} onPress={() => router.push({ pathname: "/ride/request", params: { from: placeParam(from!), to: placeParam(to!) } })} />
+            {params.slot === "now" ? (
+              <Button variant="secondary" label={t.travel.tryLaterToday}
+                onPress={() => router.setParams({ slot: "any" })} />
+            ) : null}
             <Button variant="secondary" label={t.travel.changeSearch} onPress={() => router.back()} />
           </View>
         </>

@@ -148,3 +148,13 @@ test("a dropped pin uses the typed name, else the street, else a fallback, and s
   assert.equal(pinnedPlace(at, "x".repeat(150), { name: null, area: null }, "P").name.length, 100, "fits the 120-character limit on rides");
   assert.deepEqual(placeFromParam(placeParam(named), []), named);
 });
+
+test("'right now' looks from 20 minutes ago to 3 hours ahead, whatever the day", async () => {
+  const { searchWindow } = await import("../apps/mobile/src/lib/rides.ts");
+  const now = new Date("2026-12-05T06:00:00Z");
+  const w = searchWindow("2026-12-05", "now", now)!;
+  assert.equal(w.earliest.toISOString(), "2026-12-05T05:40:00.000Z");
+  assert.equal(w.latest.toISOString(), "2026-12-05T09:00:00.000Z");
+  assert.ok(searchWindow("2026-12-01", "now", now), "never 'over', even with an old day in the link");
+  assert.equal(searchWindow("2026-12-05", "morning", new Date("2026-12-05T10:00:00Z")), null, "other slots unchanged: 13:00 EAT, morning is over");
+});
