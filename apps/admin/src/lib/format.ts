@@ -19,7 +19,8 @@ export const BADGE_LABELS: Record<string, string> = {
   contact_verified: "Contact verified",
   identity_verified: "Identity verified",
   provider_pending: "Verification pending",
-  provider_verified: "Verified provider",
+  id_submitted: "ID added (quick start)",
+  provider_verified: "Fully compliant",
 };
 
 const dateTime = new Intl.DateTimeFormat("en-KE", {

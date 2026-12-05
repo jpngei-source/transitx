@@ -38,7 +38,7 @@ const draftOf = (r: Rule): Draft => ({
   minimum: shillings(r.minimum_minor), night: String(r.night_percent), active: r.active,
 });
 
-// Fares for taxis, boda bodas and tuk-tuks. Passengers see a fixed price before they request a ride,
+// Fares for taxis, boda bodas and tuk-tuks. Passengers see an estimated price before they request a ride,
 // worked out from these numbers. Only the platform owner and administrators can change them; every change is audited.
 export default function Fares() {
   const admin = useAdmin();
@@ -87,8 +87,8 @@ export default function Fares() {
     <>
       <h1>Fares</h1>
       <p className="muted">
-        What passengers pay for a taxi, boda boda or tuk-tuk in Kenya, in shillings. The app shows the fixed fare before
-        the passenger asks for a ride: the starting charge, plus a charge per kilometre and per minute, never less than
+        The price guide for taxis, boda bodas and tuk-tuks in Kenya, in shillings. Before a passenger asks for a ride, the app
+        shows an estimate worked out from these rates (drivers can still agree another price): the starting charge, plus a charge per kilometre and per minute, never less than
         the minimum, with the night extra from 10 pm to 5 am. Fares are rounded to the nearest 10 shillings.
         {canEdit ? " Changes are recorded in the audit log." : " Only the platform owner and administrators can change them."}
       </p>
