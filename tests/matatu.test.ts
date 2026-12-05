@@ -247,26 +247,44 @@ describe("matatu and bus: routes, departures and bookings", () => {
     const mine = await asUser(db, sacco, () => rows<{ booking_url: string | null }>(db, `select * from public.my_transit_routes()`));
     assert.ok(mine.some((r) => r.booking_url === "https://ngongline.co.ke/book?route=111"));
 
-    // Opening the link: the operator pays the matatu fee once per passenger per day; the passenger pays nothing.
+    // Opening the link: the company pays KSh 5 per click, booked or not; the passenger pays nothing.
     const open = (who: string) => asUser(db, who, async () => (await one<{ u: string }>(db, `select public.open_transit_booking_link($1) u`, [r111])).u);
     const [sBefore, wBefore] = [await balance(db, sacco), await balance(db, wanjiru)];
     assert.equal(await open(wanjiru), "https://ngongline.co.ke/book?route=111");
     await open(wanjiru);
-    assert.equal(await balance(db, sacco), sBefore - 1000, "charged once, not per tap");
+    assert.equal(await balance(db, sacco), sBefore - 500, "a double tap within 10 minutes is one click");
     assert.equal(await balance(db, wanjiru), wBefore, "the passenger pays nothing");
+    await db.query(`update public.transit_link_opens set opened_at = now() - interval '11 minutes' where passenger_id = $1`, [wanjiru]);
+    await open(wanjiru);
+    assert.equal(await balance(db, sacco), sBefore - 1000, "clicking again later is another KSh 5");
     await open(otieno);
-    assert.equal(await balance(db, sacco), sBefore - 2000, "a second passenger is a second charge");
-    const income = await asUser(db, owner, () => rows<{ service: string; connections: string; net_minor: string }>(db,
-      `select * from public.fee_revenue(now() - interval '1 hour', now() + interval '1 hour')`));
-    assert.deepEqual(income.filter((r) => r.service === "booking_link").map((r) => [Number(r.connections), Number(r.net_minor)]), [[2, 2000]]);
-    const daily = await asUser(db, owner, () => rows<{ net_minor: string }>(db, `select * from public.fee_revenue_daily(1)`));
-    assert.ok(Number(daily[0].net_minor) >= 2000, "daily income counts link fees too");
+    assert.equal(await balance(db, sacco), sBefore - 1500, "every passenger's click is charged");
 
-    // An operator who can't cover the fee: the link disappears from searches and can't be opened.
-    await db.query(`update public.wallets set balance_minor = 500 where user_id = $1`, [sacco]);
-    assert.ok((await ours()).every((f) => f.booking_url === null), "hidden while the operator is short");
+    // The company sees who keeps clicking without buying, and can block them.
+    const clicks = await asUser(db, sacco, () => rows<{ passenger_id: string; contact: string; clicks: number; cost_minor: string; tickets: number; blocked: boolean }>(db,
+      `select * from public.my_transit_link_clicks(30)`));
+    const w = clicks.find((x) => x.passenger_id === wanjiru)!;
+    assert.deepEqual([w.clicks, Number(w.cost_minor), w.blocked], [2, 1000, false]);
+    assert.equal(w.contact, "0711 *** 060", "the contact is masked");
+    assert.equal((await asUser(db, wanjiru, () => rows(db, `select * from public.my_transit_link_clicks(30)`))).length, 0, "only the company sees its clicks");
+    await asUser(db, sacco, () => db.query(`insert into public.user_blocks (blocker_id, blocked_id) values ($1, $2)`, [sacco, wanjiru]));
+    await assert.rejects(open(wanjiru), /isn't available/);
+    assert.equal(await balance(db, sacco), sBefore - 1500, "a blocked passenger costs nothing");
+    assert.equal((await asUser(db, sacco, () => rows<{ passenger_id: string; blocked: boolean }>(db, `select * from public.my_transit_link_clicks(30)`)))
+      .find((x) => x.passenger_id === wanjiru)!.blocked, true);
+    await asUser(db, sacco, () => db.query(`delete from public.user_blocks where blocker_id = $1 and blocked_id = $2`, [sacco, wanjiru]));
+
+    // A company that can't cover the KSh 5: the link disappears from searches and can't be opened.
+    await db.query(`update public.wallets set balance_minor = 400 where user_id = $1`, [sacco]);
+    assert.ok((await ours()).every((f) => f.booking_url === null), "hidden while the company is short");
     assert.equal((await errorOf(open(akinyi))).hint, "operator_short");
     await db.query(`update public.wallets set balance_minor = 100000 where user_id = $1`, [sacco]);
+
+    const income = await asUser(db, owner, () => rows<{ service: string; connections: string; net_minor: string }>(db,
+      `select * from public.fee_revenue(now() - interval '1 hour', now() + interval '1 hour')`));
+    assert.deepEqual(income.filter((r) => r.service === "booking_link").map((r) => [Number(r.connections), Number(r.net_minor)]), [[3, 1500]]);
+    const daily = await asUser(db, owner, () => rows<{ net_minor: string }>(db, `select * from public.fee_revenue_daily(1)`));
+    assert.ok(Number(daily[0].net_minor) >= 1500, "daily income counts link fees too");
 
     assert.equal(await link(sacco, ""), null, "clearing the link");
     assert.ok((await ours()).every((f) => f.booking_url === null));

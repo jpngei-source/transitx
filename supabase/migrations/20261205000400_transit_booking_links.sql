@@ -2,10 +2,19 @@
 -- passengers but book them on their own official booking systems. An operator can add one https
 -- link per route; passengers then see "Book on the operator's site" next to booking in Sojona.
 --
--- Fee (James's choice 2026-12-05, "Yes, with a Sojona fee"): the operator's wallet pays the usual
--- matatu & bus connection fee once per passenger, per route, per day when that passenger opens the
--- link. Repeat taps the same day cost nothing more. The passenger pays nothing. While the operator's
--- wallet can't cover the fee, searches leave the link out, so passengers only book inside Sojona.
+-- Fee (James, 2026-12-05): the company pays KSh 5 for every passenger click on its link, whether or
+-- not the passenger then buys a ticket. The passenger is never charged. A second tap by the same
+-- passenger on the same route within 10 minutes counts as the same click (double taps, going back
+-- and forth). Companies see who keeps clicking without buying and can block them. While the
+-- company's wallet can't cover the fee, searches leave the link out. Buses that keep all bookings
+-- inside Sojona pay the usual matatu & bus fee, KSh 10 each side.
+
+-- The link fee is its own line in the fee table, so the owner can change it on Fees & wallets.
+alter table public.connection_fees drop constraint connection_fees_service_check;
+alter table public.connection_fees add constraint connection_fees_service_check
+  check (service in ('car', 'motorbike', 'tuktuk', 'ride_share', 'cargo', 'matatu', 'booking_link'));
+insert into public.connection_fees (country_code, service, fee_minor) values ('KE', 'booking_link', 500)
+  on conflict (country_code, service) do nothing;
 
 alter table public.transit_routes
   add column booking_url text
@@ -61,7 +70,7 @@ language sql stable security definer set search_path = public as $$
     public.transit_seats_left(d.id, p.a_seq, p.b_seq),
     concat_ws(' ', v.colour, v.make, v.model), v.category, p.wf, p.wt, d.note,
     public.connection_fee('matatu', r.country_code), public.fee_ready(d.operator_id, 'matatu'),
-    case when public.fee_ready(d.operator_id, 'matatu') then r.booking_url end
+    case when public.fee_ready(d.operator_id, 'booking_link') then r.booking_url end
   from pairs p
   join public.transit_routes r on r.id = p.route_id
   join public.transit_departures d on d.route_id = r.id
@@ -99,26 +108,27 @@ revoke execute on function public.search_transit(double precision, double precis
 grant execute on function public.search_transit(double precision, double precision, double precision, double precision, date),
   public.my_transit_routes() to authenticated;
 
--- One charged opening per passenger, route and Nairobi day.
+-- Every charged click on a company's booking link.
 create table public.transit_link_opens (
+  id            uuid primary key default gen_random_uuid(),
   route_id      uuid not null references public.transit_routes (id),
+  operator_id   uuid not null references public.profiles (id),
   passenger_id  uuid not null references public.profiles (id),
-  day           date not null,
   fee_minor     bigint not null check (fee_minor >= 0),
-  opened_at     timestamptz not null default now(),
-  primary key (route_id, passenger_id, day)
+  opened_at     timestamptz not null default now()
 );
+create index transit_link_opens_recent_idx on public.transit_link_opens (route_id, passenger_id, opened_at desc);
+create index transit_link_opens_operator_idx on public.transit_link_opens (operator_id, opened_at desc);
 alter table public.transit_link_opens enable row level security;
 create policy transit_link_opens_own on public.transit_link_opens for select
-  using (passenger_id = auth.uid() or exists (select 1 from public.transit_routes r where r.id = route_id and r.operator_id = auth.uid()));
+  using (passenger_id = auth.uid() or operator_id = auth.uid());
 
--- A passenger opens a route's booking link: charges the operator the first time today and returns the link.
+-- A passenger opens a route's booking link: charges the company KSh 5 (the 'booking_link' fee) and returns the link.
 create or replace function public.open_transit_booking_link(p_route uuid) returns text
 language plpgsql security definer set search_path = public as $$
 declare
   uid uuid := auth.uid();
   r public.transit_routes;
-  v_day date := (now() at time zone 'Africa/Nairobi')::date;
   v_fee bigint;
 begin
   if uid is null then raise exception 'Sign in to book'; end if;
@@ -126,10 +136,12 @@ begin
   if r.id is null or not r.active or r.booking_url is null then raise exception 'This route has no booking link'; end if;
   if r.operator_id = uid then return r.booking_url; end if;
   if public.is_blocked_between(uid, r.operator_id) then raise exception 'This route isn''t available'; end if;
-  if exists (select 1 from public.transit_link_opens where route_id = r.id and passenger_id = uid and day = v_day) then
+  -- A repeat tap within 10 minutes is the same visit.
+  if exists (select 1 from public.transit_link_opens
+              where route_id = r.id and passenger_id = uid and opened_at > now() - interval '10 minutes') then
     return r.booking_url;
   end if;
-  v_fee := public.connection_fee('matatu', r.country_code);
+  v_fee := public.connection_fee('booking_link', r.country_code);
   if v_fee > 0 then
     perform 1 from public.wallets where user_id = r.operator_id for update;
     if public.wallet_balance(r.operator_id) < v_fee then
@@ -138,12 +150,38 @@ begin
     perform public.wallet_post(r.operator_id, 'connection_fee', -v_fee, 'LNK',
       'Passenger sent to your booking site: ' || r.name);
   end if;
-  insert into public.transit_link_opens (route_id, passenger_id, day, fee_minor) values (r.id, uid, v_day, v_fee);
+  insert into public.transit_link_opens (route_id, operator_id, passenger_id, fee_minor) values (r.id, r.operator_id, uid, v_fee);
   return r.booking_url;
 end $$;
 
-revoke execute on function public.open_transit_booking_link(uuid) from public, anon;
-grant execute on function public.open_transit_booking_link(uuid) to authenticated;
+-- For the company: who opened its links lately, how often, what it cost, and whether they bought a
+-- ticket in Sojona, so it can block people who keep clicking without buying. Contacts are masked.
+create or replace function public.my_transit_link_clicks(p_days int default 30)
+returns table (passenger_id uuid, name text, contact text, clicks int, cost_minor bigint, tickets int,
+               last_opened_at timestamptz, blocked boolean)
+language sql stable security definer set search_path = public as $$
+  with mine as (
+    select o.passenger_id, count(*)::int clicks, sum(o.fee_minor)::bigint cost, max(o.opened_at) last_at
+    from public.transit_link_opens o
+    where o.operator_id = auth.uid() and o.opened_at > now() - make_interval(days => least(greatest(p_days, 1), 365))
+    group by o.passenger_id
+  )
+  select m.passenger_id, p.display_name,
+    case when p.phone is not null then '0' || substr(p.phone, 4, 3) || ' *** ' || right(p.phone, 3)
+         when p.email is not null then left(p.email, 2) || '***@' || split_part(p.email, '@', 2) end,
+    m.clicks, m.cost,
+    (select count(*)::int from public.transit_bookings k join public.transit_departures d on d.id = k.departure_id
+      where k.passenger_id = m.passenger_id and d.operator_id = auth.uid()),
+    m.last_at,
+    exists (select 1 from public.user_blocks b where b.blocker_id = auth.uid() and b.blocked_id = m.passenger_id)
+  from mine m
+  join public.profiles p on p.id = m.passenger_id
+  order by m.clicks desc, m.last_at desc
+  limit 100
+$$;
+
+revoke execute on function public.open_transit_booking_link(uuid), public.my_transit_link_clicks(int) from public, anon;
+grant execute on function public.open_transit_booking_link(uuid), public.my_transit_link_clicks(int) to authenticated;
 
 -- Fee income reports include booking-link fees as their own line ('booking_link'), so they never
 -- look like missing money: they have no connection row because the trip is booked elsewhere.

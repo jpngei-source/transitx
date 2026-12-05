@@ -135,6 +135,7 @@ export default function DriveTransit() {
         );
       })}
       <Button variant="secondary" label={s.newRoute} onPress={() => router.push("/drive/transit/route")} />
+      {state.routes.some((r) => r.booking_url) ? <LinkClicks /> : null}
     </Screen>
   );
 }
@@ -183,5 +184,53 @@ function BookingLink({ route, onSaved }: { route: MyRoute; onSaved: () => void }
         <Button variant="quiet" label={s.cancelLinkEdit} disabled={busy} onPress={() => setEditing(false)} />
       </View>
     </View>
+  );
+}
+
+type Click = { passenger_id: string; name: string; contact: string | null; clicks: number; cost_minor: number; tickets: number; last_opened_at: string; blocked: boolean };
+
+/** Who opened the company's booking links in the last 30 days, so it can block people who keep clicking without buying. */
+function LinkClicks() {
+  const c = useColors();
+  const { t } = useI18n();
+  const s = t.transit;
+  const [list, setList] = useState<Click[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    const { data, error } = await supabase!.rpc("my_transit_link_clicks", { p_days: 30 });
+    setList(error ? [] : (data as Click[]).map((x) => ({ ...x, cost_minor: Number(x.cost_minor) })));
+  }, []);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  const toggle = async (k: Click) => {
+    const { data } = await supabase!.auth.getUser();
+    const me = data.user?.id;
+    if (!me) return;
+    setBusy(k.passenger_id);
+    if (k.blocked) await supabase!.from("user_blocks").delete().eq("blocker_id", me).eq("blocked_id", k.passenger_id);
+    else await supabase!.from("user_blocks").insert({ blocker_id: me, blocked_id: k.passenger_id });
+    setBusy(null);
+    void load();
+  };
+  return (
+    <>
+      <SectionTitle>{s.clicksTitle}</SectionTitle>
+      <Text style={[type.small, { color: c.textMuted, marginBottom: space.md }]}>{s.clicksHint}</Text>
+      {list === null ? <Text style={[type.small, { color: c.textMuted }]}>{t.common.loading}</Text> : null}
+      {list && list.length === 0 ? <Text style={[type.small, { color: c.textMuted }]}>{s.noClicks}</Text> : null}
+      {(list ?? []).map((k) => (
+        <Card key={k.passenger_id} style={{ marginBottom: space.sm }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+            <View style={{ flex: 1 }}>
+              <Text style={[type.subheading, { color: c.text }]}>{[k.name, k.contact].filter(Boolean).join(" · ")}</Text>
+              <Text style={[type.small, { color: k.tickets === 0 && k.clicks >= 3 ? c.danger : c.textMuted, marginTop: 2 }]}>
+                {s.clickLine(k.clicks, formatMoney(k.cost_minor), k.tickets)}
+              </Text>
+            </View>
+            <Button variant={k.blocked ? "secondary" : "quiet"} label={k.blocked ? s.unblock : s.block} loading={busy === k.passenger_id}
+              onPress={() => void toggle(k)} />
+          </View>
+        </Card>
+      ))}
+    </>
   );
 }
