@@ -37,3 +37,9 @@ test("walking distance is mentioned only when it matters, and times are Kenya ti
   assert.equal(kenyaTime("2026-12-05T03:30:00Z"), "06:30");
   assert.equal(kenyaTime("2026-12-04T21:05:00Z"), "00:05");
 });
+
+test("booking links show just the site name, so passengers see where they are sent", async () => {
+  const { siteName } = await import("../apps/mobile/src/lib/transit.ts");
+  assert.equal(siteName("https://www.EasyCoach.co.ke/book?route=1"), "easycoach.co.ke");
+  assert.equal(siteName("https://booking.modern-coast.com"), "booking.modern-coast.com");
+});

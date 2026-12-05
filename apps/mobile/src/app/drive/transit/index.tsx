@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { TextInput } from "react-native";
 import { Pressable, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -7,7 +8,7 @@ import { useAuth } from "../../../auth/AuthProvider";
 import { useI18n } from "../../../i18n";
 import { supabase } from "../../../lib/supabase";
 import { displayPlate, formatKenyaDateTime, formatMoney } from "../../../lib/rides";
-import type { MyDeparture, MyRoute } from "../../../lib/transit";
+import { siteName, type MyDeparture, type MyRoute } from "../../../lib/transit";
 import { space, type, useColors } from "../../../theme/tokens";
 
 // The operator's matatu and bus screen: departures with their bookings, and routes with stages and fares.
@@ -129,10 +130,58 @@ export default function DriveTransit() {
               <Button variant="quiet" label={r.active ? s.stopSelling : s.sellAgain} loading={busy === `active-${r.route_id}`}
                 onPress={() => void run(`active-${r.route_id}`, () => supabase!.rpc("set_transit_route_active", { p_route: r.route_id, p_active: !r.active }))} />
             </View>
+            <BookingLink route={r} onSaved={() => void load()} />
           </Card>
         );
       })}
       <Button variant="secondary" label={s.newRoute} onPress={() => router.push("/drive/transit/route")} />
     </Screen>
+  );
+}
+
+/** The operator's own booking website for a route, if they have one. Passengers who open it cost the
+ * operator the usual Sojona fee once a day each; the passenger pays nothing. */
+function BookingLink({ route, onSaved }: { route: MyRoute; onSaved: () => void }) {
+  const c = useColors();
+  const { t } = useI18n();
+  const s = t.transit;
+  const [editing, setEditing] = useState(false);
+  const [url, setUrl] = useState(route.booking_url ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async (value: string) => {
+    setBusy(true);
+    setError(null);
+    const { error: err } = await supabase!.rpc("set_transit_booking_link", { p_route: route.route_id, p_url: value });
+    setBusy(false);
+    if (err) return setError(err.message || t.common.error);
+    setEditing(false);
+    onSaved();
+  };
+  if (!editing) {
+    return (
+      <Pressable accessibilityRole="button" onPress={() => { setUrl(route.booking_url ?? "https://"); setEditing(true); }}
+        style={{ flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: space.md }} hitSlop={6}>
+        <Ionicons name="globe-outline" size={18} color={c.brand} />
+        <Text style={[type.small, { color: c.brand, fontWeight: "600", flex: 1 }]}>
+          {route.booking_url ? s.linkSet(siteName(route.booking_url)) : s.addLink}
+        </Text>
+      </Pressable>
+    );
+  }
+  return (
+    <View style={{ marginTop: space.md }}>
+      <Text style={[type.small, { color: c.textSoft, fontWeight: "600", marginBottom: space.xs }]}>{s.linkLabel}</Text>
+      <TextInput accessibilityLabel={s.linkLabel} value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false}
+        keyboardType="url" placeholder="https://" placeholderTextColor={c.textMuted} maxLength={300}
+        style={[type.body, { color: c.text, borderColor: c.border, borderWidth: 1, borderRadius: 12, paddingHorizontal: space.md, minHeight: 48, backgroundColor: c.surface }]} />
+      <Text style={[type.small, { color: c.textMuted, marginTop: space.xs }]}>{s.linkHint}</Text>
+      {error ? <Text style={[type.small, { color: c.danger, marginTop: space.xs }]}>{error}</Text> : null}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: space.sm }}>
+        <Button label={s.saveLink} loading={busy} onPress={() => void save(url)} />
+        {route.booking_url ? <Button variant="quiet" label={s.removeLink} disabled={busy} onPress={() => void save("")} /> : null}
+        <Button variant="quiet" label={s.cancelLinkEdit} disabled={busy} onPress={() => setEditing(false)} />
+      </View>
+    </View>
   );
 }

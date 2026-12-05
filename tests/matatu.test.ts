@@ -232,4 +232,43 @@ describe("matatu and bus: routes, departures and bookings", () => {
     const deps = await asUser(db, sacco, () => rows<{ passengers: number }>(db, `select * from public.my_transit_departures()`));
     assert.equal(deps.length, 4, JSON.stringify(deps));
   });
+  test("a bus company can add its own booking link to a route; passengers see it in search", async () => {
+    const link = (who: string, url: string) =>
+      asUser(db, who, async () => (await one<{ u: string | null }>(db, `select public.set_transit_booking_link($1, $2) u`, [r111, url])).u);
+    await assert.rejects(link(sacco, "http://ngongline.co.ke/book"), /https/);
+    await assert.rejects(link(sacco, "https://not a site"), /does not look right/);
+    await assert.rejects(link(wanjiru, "https://ngongline.co.ke/book"), /Route not found/, "only the route's operator");
+    assert.equal(await link(sacco, "  https://ngongline.co.ke/book?route=111 "), "https://ngongline.co.ke/book?route=111");
+    const ours = async () => (await find(db, wanjiru, NGONG, CBD, nairobiDay(minutesFromNow(60 * 20))) as unknown as { route_id: string; booking_url: string | null }[]).filter((f) => f.route_id === r111);
+    await post(db, sacco, r111, m14, minutesFromNow(60 * 20), 14);
+    const found = await ours();
+    assert.ok(found.length > 0, "route 111 has a departure to find");
+    assert.ok(found.every((f) => f.booking_url === "https://ngongline.co.ke/book?route=111"));
+    const mine = await asUser(db, sacco, () => rows<{ booking_url: string | null }>(db, `select * from public.my_transit_routes()`));
+    assert.ok(mine.some((r) => r.booking_url === "https://ngongline.co.ke/book?route=111"));
+
+    // Opening the link: the operator pays the matatu fee once per passenger per day; the passenger pays nothing.
+    const open = (who: string) => asUser(db, who, async () => (await one<{ u: string }>(db, `select public.open_transit_booking_link($1) u`, [r111])).u);
+    const [sBefore, wBefore] = [await balance(db, sacco), await balance(db, wanjiru)];
+    assert.equal(await open(wanjiru), "https://ngongline.co.ke/book?route=111");
+    await open(wanjiru);
+    assert.equal(await balance(db, sacco), sBefore - 1000, "charged once, not per tap");
+    assert.equal(await balance(db, wanjiru), wBefore, "the passenger pays nothing");
+    await open(otieno);
+    assert.equal(await balance(db, sacco), sBefore - 2000, "a second passenger is a second charge");
+    const income = await asUser(db, owner, () => rows<{ service: string; connections: string; net_minor: string }>(db,
+      `select * from public.fee_revenue(now() - interval '1 hour', now() + interval '1 hour')`));
+    assert.deepEqual(income.filter((r) => r.service === "booking_link").map((r) => [Number(r.connections), Number(r.net_minor)]), [[2, 2000]]);
+    const daily = await asUser(db, owner, () => rows<{ net_minor: string }>(db, `select * from public.fee_revenue_daily(1)`));
+    assert.ok(Number(daily[0].net_minor) >= 2000, "daily income counts link fees too");
+
+    // An operator who can't cover the fee: the link disappears from searches and can't be opened.
+    await db.query(`update public.wallets set balance_minor = 500 where user_id = $1`, [sacco]);
+    assert.ok((await ours()).every((f) => f.booking_url === null), "hidden while the operator is short");
+    assert.equal((await errorOf(open(akinyi))).hint, "operator_short");
+    await db.query(`update public.wallets set balance_minor = 100000 where user_id = $1`, [sacco]);
+
+    assert.equal(await link(sacco, ""), null, "clearing the link");
+    assert.ok((await ours()).every((f) => f.booking_url === null));
+  });
 });

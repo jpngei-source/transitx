@@ -11,6 +11,8 @@ export type Departure = {
   operator_rating: string | null; operator_ratings: number; from_seq: number; to_seq: number; from_name: string; to_name: string;
   board_at: string; alight_at: string; fare_minor: number; currency: string; seats_left: number; vehicle: string;
   vehicle_category: string; walk_from_m: number; walk_to_m: number; note: string | null; fee_minor: number; operator_fee_ready: boolean;
+  /** The operator's own booking site, when they have one and can cover the Sojona fee. */
+  booking_url?: string | null;
 };
 
 export type TicketStatus = "confirmed" | "boarded" | "no_show" | "cancelled_by_passenger" | "cancelled_by_operator";
@@ -33,7 +35,7 @@ export type MyTicket = {
 export type Stop = { seq: number; name: string; minutes: number; fare_minor: number; lat: number; lng: number };
 export type MyRoute = {
   route_id: string; kind: RouteKind; number: string | null; name: string; min_fare_minor: number; currency: string;
-  active: boolean; stops: Stop[]; upcoming: number;
+  active: boolean; stops: Stop[]; upcoming: number; booking_url?: string | null;
 };
 export type MyDeparture = {
   departure_id: string; route_id: string; route_name: string; route_number: string | null; kind: RouteKind; departs_at: string;
@@ -81,4 +83,10 @@ export function walkText(m: number): string | null {
 export function kenyaTime(iso: string): string {
   const local = new Date(Date.parse(iso) + 3 * 3_600_000);
   return `${String(local.getUTCHours()).padStart(2, "0")}:${String(local.getUTCMinutes()).padStart(2, "0")}`;
+}
+
+/** "easycoach.co.ke" from a booking link, so people can see where they are being sent. */
+export function siteName(url: string): string {
+  const m = /^https:\/\/(?:www\.)?([^/?#]+)/i.exec(url);
+  return m ? m[1].toLowerCase() : url;
 }
