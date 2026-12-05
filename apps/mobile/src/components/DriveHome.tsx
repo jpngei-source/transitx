@@ -181,6 +181,7 @@ export function DriveHome() {
         {services.publicTransport ? <Row icon="bus-outline" label={t.transit.driveTitle} hint={t.transit.driveHint} onPress={() => router.push("/drive/transit")} /> : null}
         {services.cargo ? <Row icon="cube-outline" label={t.cargo.driveTitle} hint={t.cargo.driveHint} onPress={() => router.push("/drive/cargo")} /> : null}
         <Row icon="wallet-outline" label={t.wallet.title} hint={t.wallet.driverHint} onPress={() => router.push("/wallet")} />
+        <Row icon="construct-outline" label={t.roadHelp.listYours} hint={t.roadHelp.listYoursHint} onPress={() => router.push("/road-help/listings")} />
       </Card>
       {!state.share ? (
         <Card style={{ marginTop: space.lg }}>

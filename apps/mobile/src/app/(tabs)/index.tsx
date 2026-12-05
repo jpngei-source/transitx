@@ -107,6 +107,21 @@ function TravelHome() {
         ))}
       </View>
 
+      {/* Road help: one slim row, so it is there in a breakdown without crowding the screen. */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${t.roadHelp.homeRow} ${t.roadHelp.homeRowHint}`}
+        onPress={() => router.push("/road-help")}
+        style={({ pressed }) => [styles.help, { backgroundColor: c.dangerSoft, opacity: pressed ? 0.85 : 1 }]}
+      >
+        <Ionicons name="construct" size={22} color={c.danger} />
+        <View style={{ flex: 1 }}>
+          <Text style={[type.subheading, { color: c.text }]}>{t.roadHelp.homeRow}</Text>
+          <Text style={[type.small, { color: c.textSoft }]} numberOfLines={1}>{t.roadHelp.homeRowHint}</Text>
+        </View>
+        <Ionicons name="chevron-forward" size={20} color={c.textMuted} />
+      </Pressable>
+
       {services.rideSharing ? (
         <Promo
           art="share" tintKey="share" title={t.home.shareTitle} body={t.home.shareBody} cta={t.home.shareCta}
@@ -147,6 +162,7 @@ function Promo({ art, tintKey, title, body, cta, onPress }: {
 }
 
 const styles = StyleSheet.create({
+  help: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, borderRadius: radius.lg, marginTop: space.lg },
   header: { flexDirection: "row", alignItems: "flex-start", marginBottom: space.lg },
   search: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 76, borderRadius: radius.xl, paddingHorizontal: space.md, paddingVertical: space.md },
   searchIcon: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },

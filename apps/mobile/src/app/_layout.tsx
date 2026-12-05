@@ -51,6 +51,8 @@ function RootStack() {
       <Stack.Screen name="drive/transit/index" options={{ title: t.transit.driveTitle }} />
       <Stack.Screen name="drive/transit/route" options={{ title: t.transit.newRoute }} />
       <Stack.Screen name="drive/transit/post" options={{ title: t.transit.postDeparture }} />
+      <Stack.Screen name="road-help/index" options={{ title: t.roadHelp.title }} />
+      <Stack.Screen name="road-help/listings" options={{ title: t.roadHelp.businessTitle }} />
       <Stack.Screen name="drive/transit/departure/[id]" options={{ title: t.transit.manifestTitle }} />
     </Stack>
   );
