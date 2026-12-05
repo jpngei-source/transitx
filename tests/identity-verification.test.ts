@@ -172,6 +172,13 @@ describe("progressive verification", () => {
     assert.equal(row.reviewed_by, reviewer);
     assert.equal(row.expires_at.toISOString().slice(0, 10), "2027-03-31", "expires with the earliest document");
     assert.equal((await one<{ ok: boolean }>(db, `select public.has_capability($1, 'share_private_journeys') ok`, [driver])).ok, true);
+    assert.equal((await one<{ b: string }>(db, `select public.trust_badge($1) b`, [driver])).b, "contact_verified",
+      "Fully compliant also needs the ID approved");
+    const id = await newDraft(driver, "identity");
+    await addDoc(driver, id, "national_id_front");
+    await addDoc(driver, id, "national_id_back");
+    await submit(driver, id);
+    await asUser(db, reviewer, () => db.query(`select public.review_submission($1, true)`, [id]));
     assert.equal((await one<{ b: string }>(db, `select public.trust_badge($1) b`, [driver])).b, "provider_verified");
 
     const audit = await one<{ action: string; actor_id: string }>(db,
@@ -187,8 +194,8 @@ describe("progressive verification", () => {
 
   test("rejection needs a reason, and the user can start again", async () => {
     const s = await newDraft(other, "identity");
-    await addDoc(other, s, "national_id_or_passport");
-    await addDoc(other, s, "selfie");
+    await addDoc(other, s, "national_id_front");
+    await addDoc(other, s, "national_id_back");
     await submit(other, s);
     await asUser(db, reviewer, async () => {
       await assert.rejects(db.query(`select public.review_submission($1, false, '  ')`, [s]), /needs a reason/);
@@ -203,8 +210,8 @@ describe("progressive verification", () => {
   test("approving identity marks the profile identity-verified", async () => {
     const u = await createAuthUser(db, { name: "Idris" });
     const s = await newDraft(u, "identity");
-    await addDoc(u, s, "national_id_or_passport");
-    await addDoc(u, s, "selfie");
+    await addDoc(u, s, "national_id_front");
+    await addDoc(u, s, "national_id_back");
     await submit(u, s);
     await asUser(db, reviewer, () => db.query(`select public.review_submission($1, true)`, [s]));
     assert.equal((await one<{ b: string }>(db, `select public.trust_badge($1) b`, [u])).b, "identity_verified");
@@ -212,8 +219,8 @@ describe("progressive verification", () => {
 
   test("reviewers cannot approve their own submissions", async () => {
     const s = await newDraft(reviewer, "identity");
-    await addDoc(reviewer, s, "national_id_or_passport");
-    await addDoc(reviewer, s, "selfie");
+    await addDoc(reviewer, s, "national_id_front");
+    await addDoc(reviewer, s, "national_id_back");
     await submit(reviewer, s);
     await asUser(db, reviewer, async () => {
       await assert.rejects(db.query(`select public.review_submission($1, true)`, [s]), /own submissions/);

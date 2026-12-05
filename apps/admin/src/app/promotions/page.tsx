@@ -1,0 +1,211 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import { formatDateTime } from "@/lib/format";
+import { useAdmin } from "@/components/AdminGate";
+
+type Settings = { pilot_quick_start: boolean; signup_bonus_minor: number; bonus_unlock_topup_minor: number };
+type Code = {
+  id: string; code: string; amount_minor: number; max_redemptions: number | null; redemptions: number; credited_minor: number;
+  expires_at: string | null; active: boolean; note: string | null; created_at: string;
+};
+
+const ksh = (minor: number) => `KSh ${(Number(minor) / 100).toLocaleString("en-KE")}`;
+const toMinor = (shillings: string) => {
+  const n = Number(shillings.replace(/[,\s]/g, ""));
+  return Number.isInteger(n) && n >= 0 ? n * 100 : null;
+};
+
+// Pilot settings and promo codes. Promo codes add money to a person's wallet the moment they type
+// the code, so only the platform owner creates or switches them; every change is in the audit log.
+export default function Promotions() {
+  const admin = useAdmin();
+  const isOwner = admin.role === "platform_owner";
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [bonusForm, setBonusForm] = useState({ bonus: "", unlock: "" });
+  const [codes, setCodes] = useState<Code[] | null>(null);
+  const [form, setForm] = useState({ code: "", amount: "", uses: "", expires: "", note: "" });
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const [s, c] = await Promise.all([
+      supabase!.from("launch_settings").select("pilot_quick_start, signup_bonus_minor, bonus_unlock_topup_minor").eq("id", 1).single(),
+      supabase!.rpc("promo_code_list"),
+    ]);
+    if (s.error || c.error) return setError((s.error ?? c.error)!.message);
+    const st = s.data as Settings;
+    setSettings((prev) => {
+      if (!prev) setBonusForm({ bonus: String(Number(st.signup_bonus_minor) / 100), unlock: String(Number(st.bonus_unlock_topup_minor) / 100) });
+      return st;
+    });
+    setCodes(c.data as Code[]);
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const run = async (key: string, fn: () => PromiseLike<{ error: { message: string } | null }>, message: string) => {
+    setBusy(key);
+    setDone(null);
+    const { error: e } = await fn();
+    setBusy(null);
+    if (e) return setError(e.message);
+    setError(null);
+    setDone(message);
+    await load();
+  };
+
+  const saveBonus = () => {
+    const bonus = toMinor(bonusForm.bonus);
+    const unlock = toMinor(bonusForm.unlock);
+    if (bonus === null || unlock === null) return setError("Enter whole shillings for the bonus and the top-up that unlocks it.");
+    void run("bonus", () => supabase!.rpc("set_launch_settings", { p_pilot_quick_start: null, p_signup_bonus_minor: bonus, p_bonus_unlock_topup_minor: unlock }),
+      bonus === 0 ? "Welcome bonus switched off for new sign-ups." : `New sign-ups get ${ksh(bonus)} after a top-up of ${ksh(unlock)} or more.`);
+  };
+
+  const setQuickStart = (on: boolean) =>
+    void run("quick", () => supabase!.rpc("set_launch_settings", { p_pilot_quick_start: on, p_signup_bonus_minor: null, p_bonus_unlock_topup_minor: null }),
+      on ? "Quick start is on: drivers go live with the front and back of their national ID." : "Quick start is off: drivers need every document approved.");
+
+  const createCode = async () => {
+    const amount = toMinor(form.amount);
+    if (!amount) return setError("Enter the amount in whole shillings.");
+    const uses = form.uses.trim() ? Number(form.uses) : null;
+    if (uses !== null && (!Number.isInteger(uses) || uses < 1)) return setError("Uses must be a whole number, or empty for no limit.");
+    const expires = form.expires ? new Date(`${form.expires}T23:59:59+03:00`).toISOString() : null;
+    setBusy("create");
+    setDone(null);
+    const { data, error: e } = await supabase!.rpc("create_promo_code", {
+      p_code: form.code.trim() || null, p_amount_minor: amount, p_max_redemptions: uses, p_expires_at: expires, p_note: form.note.trim() || null,
+    });
+    setBusy(null);
+    if (e) return setError(e.message);
+    setError(null);
+    setForm({ code: "", amount: "", uses: "", expires: "", note: "" });
+    setDone(`Code ${data as string} is ready. Each person can use it once for ${ksh(amount)}.`);
+    await load();
+  };
+
+  return (
+    <>
+      <h1>Pilot &amp; promotions</h1>
+      <p className="muted">
+        Settings for testing Sojona in a small town: quick start for drivers, the welcome bonus, and promo codes that add money to
+        a person&apos;s wallet. Wallet money pays Sojona fees only and can&apos;t be withdrawn.
+      </p>
+      {error ? <p className="error">{error}</p> : null}
+      {done ? <p className="success">{done}</p> : null}
+
+      {settings ? (
+        <div className="stack">
+          <section className="card" aria-label="Quick start for drivers">
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <strong>Quick start for drivers</strong>
+              <span className={`tag ${settings.pilot_quick_start ? "success" : "warning"}`}>{settings.pilot_quick_start ? "On" : "Off"}</span>
+            </div>
+            <p className="muted small" style={{ marginTop: 8 }}>
+              While this is on, a driver who sends the front and back of their national ID can take rides straight away. Their other
+              documents still come to the verification queue. Rejecting their ID stops them driving. Passengers see &ldquo;ID added&rdquo;
+              for these drivers and &ldquo;Fully compliant&rdquo; once everything is approved.
+            </p>
+            {isOwner ? (
+              <div className="row" style={{ marginTop: 12 }}>
+                <button className={`btn ${settings.pilot_quick_start ? "quiet" : ""}`} disabled={busy !== null}
+                  onClick={() => setQuickStart(!settings.pilot_quick_start)}>
+                  {busy === "quick" ? "Saving…" : settings.pilot_quick_start ? "Switch off (full checks for everyone)" : "Switch on"}
+                </button>
+              </div>
+            ) : null}
+          </section>
+
+          <section className="card" aria-label="Welcome bonus">
+            <strong>Welcome bonus</strong>
+            <p className="muted small" style={{ marginTop: 8 }}>
+              Every new account is promised this amount. It is added to their wallet after their first top-up of at least the unlock
+              amount. Changing it affects new sign-ups only. Set the bonus to 0 to stop it.
+            </p>
+            <div className="row" style={{ marginTop: 12 }}>
+              <label className="small">Bonus (KSh){" "}
+                <input aria-label="Bonus in shillings" value={bonusForm.bonus} disabled={!isOwner} inputMode="numeric" style={{ width: 90 }}
+                  onChange={(e) => setBonusForm((f) => ({ ...f, bonus: e.target.value }))} />
+              </label>
+              <label className="small">Unlocked by a top-up of (KSh){" "}
+                <input aria-label="Top-up that unlocks the bonus, in shillings" value={bonusForm.unlock} disabled={!isOwner} inputMode="numeric"
+                  style={{ width: 90 }} onChange={(e) => setBonusForm((f) => ({ ...f, unlock: e.target.value }))} />
+              </label>
+              {isOwner ? <button className="btn" disabled={busy !== null} onClick={saveBonus}>{busy === "bonus" ? "Saving…" : "Save"}</button> : null}
+            </div>
+          </section>
+        </div>
+      ) : null}
+
+      <h2 style={{ marginTop: 24 }}>Promo codes</h2>
+      {isOwner ? (
+        <section className="card" aria-label="New promo code">
+          <strong>New promo code</strong>
+          <div className="row" style={{ marginTop: 12 }}>
+            <input aria-label="Code" placeholder="Code (empty = random)" value={form.code} maxLength={20} style={{ width: 170 }}
+              onChange={(e) => setForm((f) => ({ ...f, code: e.target.value.toUpperCase() }))} />
+            <input aria-label="Amount in shillings" placeholder="Amount (KSh)" value={form.amount} inputMode="numeric" style={{ width: 120 }}
+              onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} />
+            <input aria-label="How many people can use it" placeholder="Uses (empty = no limit)" value={form.uses} inputMode="numeric" style={{ width: 180 }}
+              onChange={(e) => setForm((f) => ({ ...f, uses: e.target.value }))} />
+            <label className="small">Expires{" "}
+              <input aria-label="Expiry date" type="date" value={form.expires} onChange={(e) => setForm((f) => ({ ...f, expires: e.target.value }))} />
+            </label>
+            <input aria-label="Note" placeholder="Note, e.g. Eldama Ravine boda stage" value={form.note} maxLength={200} style={{ flex: 1, minWidth: 200 }}
+              onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} />
+            <button className="btn" disabled={busy !== null || !form.amount.trim()} onClick={() => void createCode()}>
+              {busy === "create" ? "Creating…" : "Create code"}
+            </button>
+          </div>
+          <p className="muted small" style={{ marginTop: 8 }}>
+            Each person can use a code once. Codes ignore spaces and capitals, so &ldquo;boda 50&rdquo; works for BODA50.
+          </p>
+        </section>
+      ) : (
+        <p className="muted small">Only the platform owner can create or switch off promo codes.</p>
+      )}
+
+      {!codes && !error ? <p className="muted">Loading…</p> : null}
+      {codes ? (
+        codes.length === 0 ? (
+          <div className="card empty" style={{ marginTop: 16 }}>No promo codes yet.</div>
+        ) : (
+          <table style={{ marginTop: 16 }}>
+            <thead><tr><th>Code</th><th>Amount</th><th>Used</th><th>Given out</th><th>Expires</th><th>Note</th><th>Status</th><th aria-label="Actions" /></tr></thead>
+            <tbody>
+              {codes.map((c) => {
+                const expired = !!c.expires_at && Date.parse(c.expires_at) <= Date.now();
+                const usedUp = c.max_redemptions !== null && c.redemptions >= c.max_redemptions;
+                const status = !c.active ? ["Off", "warning"] : expired ? ["Expired", "warning"] : usedUp ? ["Used up", "warning"] : ["Live", "success"];
+                return (
+                  <tr key={c.id}>
+                    <td><code>{c.code}</code></td>
+                    <td>{ksh(c.amount_minor)}</td>
+                    <td>{c.max_redemptions === null ? c.redemptions : `${c.redemptions} of ${c.max_redemptions}`}</td>
+                    <td>{ksh(c.credited_minor)}</td>
+                    <td>{c.expires_at ? formatDateTime(c.expires_at) : "Never"}</td>
+                    <td className="small">{c.note ?? ""}</td>
+                    <td><span className={`tag ${status[1]}`}>{status[0]}</span></td>
+                    <td>
+                      {isOwner ? (
+                        <button className="btn quiet" disabled={busy !== null}
+                          onClick={() => void run(`t-${c.id}`, () => supabase!.rpc("set_promo_code_active", { p_id: c.id, p_active: !c.active }),
+                            c.active ? `${c.code} switched off.` : `${c.code} switched on.`)}>
+                          {c.active ? "Switch off" : "Switch on"}
+                        </button>
+                      ) : null}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )
+      ) : null}
+    </>
+  );
+}
