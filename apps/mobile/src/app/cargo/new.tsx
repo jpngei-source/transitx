@@ -113,10 +113,10 @@ export default function NewCargo() {
       </View>
 
       <SectionTitle>{s.from}</SectionTitle>
-      <PlacePicker label={s.from} value={from} onChange={setFrom} places={places} exclude={to ? [to.id] : []} />
+      <PlacePicker label={s.from} value={from} onChange={setFrom} places={places} exclude={to ? [to.id] : []} exact />
       {errors.from && !from ? <Text style={[type.small, { color: c.danger, marginTop: -space.md, marginBottom: space.md }]}>{errors.from}</Text> : null}
       <Field label={s.note} placeholder={s.notePlaceholder} value={note} onChangeText={setNote} maxLength={200} />
-      <PlacePicker label={s.to} value={to} onChange={setTo} places={places} exclude={from ? [from.id] : []} />
+      <PlacePicker label={s.to} value={to} onChange={setTo} places={places} exclude={from ? [from.id] : []} exact />
       {errors.to && !to ? <Text style={[type.small, { color: c.danger, marginTop: -space.md, marginBottom: space.md }]}>{errors.to}</Text> : null}
 
       <ChipGroup<number> label={s.ready} value={days} onChange={setDays}

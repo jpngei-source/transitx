@@ -204,3 +204,10 @@ export function sortMatches<T extends Sortable>(rows: T[], key: SortKey): T[] {
 export function formatDistance(m: number): string {
   return m < 1000 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`;
 }
+
+/** A place for a dropped pin: the name the person typed, else the street, else "Pinned location". */
+export function pinnedPlace(p: { lat: number; lng: number }, typed: string, address: { name: string | null; area: string | null }, fallback: string): Place {
+  const name = (typed.trim() || address.name || fallback).slice(0, 100);
+  const region = address.area ?? `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;
+  return { id: `pin-${p.lat.toFixed(5)},${p.lng.toFixed(5)}`, name, region, kind: "landmark", lat: p.lat, lng: p.lng };
+}

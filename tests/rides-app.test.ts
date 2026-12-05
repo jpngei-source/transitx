@@ -135,3 +135,16 @@ test("headings read as compass points, and the map summary counts free, moving a
   const d = (moving: boolean, busy: boolean) => ({ vehicle_class: "motorbike" as const, lat: 0, lng: 0, heading_deg: 0, speed_kmh: 0, moving, busy, seen_s: 5, distance_m: 100 });
   assert.deepEqual(summariseDrivers([d(true, false), d(false, false), d(true, true)]), { total: 3, free: 2, moving: 2, busy: 1 });
 });
+
+test("a dropped pin uses the typed name, else the street, else a fallback, and survives the trip between screens", async () => {
+  const { pinnedPlace, placeParam, placeFromParam } = await import("../apps/mobile/src/lib/rides.ts");
+  const at = { lat: 0.5143217, lng: 35.2697891 };
+  const named = pinnedPlace(at, "  Green gate opposite Naivas ", { name: "Uganda Road", area: "Eldoret, Uasin Gishu" }, "Pinned location");
+  assert.deepEqual(named, { id: "pin-0.51432,35.26979", name: "Green gate opposite Naivas", region: "Eldoret, Uasin Gishu", kind: "landmark", lat: at.lat, lng: at.lng });
+  assert.equal(pinnedPlace(at, "", { name: "Uganda Road", area: null }, "Pinned location").name, "Uganda Road");
+  const bare = pinnedPlace(at, " ", { name: null, area: null }, "Pinned location");
+  assert.equal(bare.name, "Pinned location");
+  assert.equal(bare.region, "0.51432, 35.26979");
+  assert.equal(pinnedPlace(at, "x".repeat(150), { name: null, area: null }, "P").name.length, 100, "fits the 120-character limit on rides");
+  assert.deepEqual(placeFromParam(placeParam(named), []), named);
+});
