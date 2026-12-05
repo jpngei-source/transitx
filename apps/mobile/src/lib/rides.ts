@@ -171,8 +171,9 @@ export function newRequestKey(random: () => number = Math.random): string {
   return `req-${s}`;
 }
 
-export type TimeSlot = "any" | "morning" | "afternoon" | "evening";
-const SLOT_HOURS: Record<TimeSlot, [string, string]> = {
+/** "now" is for someone already at the roadside: cars passing from a little while ago to three hours ahead. */
+export type TimeSlot = "now" | "any" | "morning" | "afternoon" | "evening";
+const SLOT_HOURS: Record<Exclude<TimeSlot, "now">, [string, string]> = {
   any: ["00:00", "23:59"],
   morning: ["05:00", "12:00"],
   afternoon: ["12:00", "17:00"],
@@ -181,6 +182,8 @@ const SLOT_HOURS: Record<TimeSlot, [string, string]> = {
 
 /** The search window for a day and part of the day, in Kenya time. Null when it is already over. */
 export function searchWindow(day: string, slot: TimeSlot, now: Date = new Date()): { earliest: Date; latest: Date } | null {
+  // A driver's passing time is an estimate, so include cars due up to 20 minutes ago.
+  if (slot === "now") return { earliest: new Date(now.getTime() - 20 * 60_000), latest: new Date(now.getTime() + 3 * 3_600_000) };
   const [from, to] = SLOT_HOURS[slot];
   const latest = kenyaDateTime(day, to);
   if (latest.getTime() <= now.getTime()) return null;
