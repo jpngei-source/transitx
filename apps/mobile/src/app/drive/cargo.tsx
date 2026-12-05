@@ -11,13 +11,13 @@ import { usePlaces } from "../../lib/places";
 import { displayPlate, formatDistance, formatKenyaDateTime, formatMoney, type Place } from "../../lib/rides";
 import { priceToMinor } from "../../lib/quotes";
 import { feeProblem, isRestricted, type FeeProblem } from "../../lib/fees";
-import { hoursLeft, nairobiDay, parseKg, type MyCargoJob, type OpenCargoRequest } from "../../lib/cargo";
+import { hoursLeft, isNeededNow, nairobiDay, parseKg, type MyCargoJob, type OpenCargoRequest } from "../../lib/cargo";
 import { radius, space, type, useColors } from "../../theme/tokens";
 
 type Profile = { base_name: string; base_lat: number; base_lng: number; reach_km: number; per_km_minor: number; per_tonne_minor: number;
   minimum_minor: number; loading_minor: number; waiting_per_hour_minor: number; special_note: string | null; active: boolean };
 type Vehicle = { id: string; category: string; make: string; model: string; plate: string; capacity_kg: number | null };
-type Trip = { id: string; from_name: string; to_name: string; leaves_on: string; space_kg: number };
+type Trip = { id: string; from_name: string; to_name: string; leaves_on: string; space_kg: number; leaves_at: string | null; available_until: string | null };
 type Draft = { reach: string; perKm: string; perTonne: string; minimum: string; loading: string; waiting: string; note: string; active: boolean };
 
 const shillings = (text: string) => {
@@ -55,8 +55,8 @@ export default function DriveCargo() {
         .eq("provider_id", uid).maybeSingle(),
       supabase.rpc("open_cargo_requests"),
       supabase.rpc("my_cargo_jobs"),
-      supabase.from("cargo_return_trips").select("id, from_name, to_name, leaves_on, space_kg").eq("provider_id", uid).eq("active", true)
-        .gte("leaves_on", nairobiDay(0)).order("leaves_on"),
+      supabase.from("cargo_return_trips").select("id, from_name, to_name, leaves_on, space_kg, leaves_at, available_until").eq("provider_id", uid).eq("active", true)
+        .gte("leaves_on", nairobiDay(0)).order("leaves_on").order("leaves_at", { ascending: true, nullsFirst: true }),
     ]);
     if (checks.error || v.error || p.error || o.error || j.error || tr.error) return setFailed(true);
     setFailed(false);
@@ -190,6 +190,9 @@ export default function DriveCargo() {
         </Pressable>
       ) : null}
 
+      {/* On the road with space: first, because a truck already moving needs loads fast */}
+      {profile ? <ReturnTrips trips={trips} vehicles={ready.vehicles} places={places} onChanged={load} /> : null}
+
       {/* Current jobs */}
       {jobs.length ? <SectionTitle>{s.jobsTitle}</SectionTitle> : null}
       {jobs.map((j) => (
@@ -216,9 +219,6 @@ export default function DriveCargo() {
           ))}
         </>
       ) : null}
-
-      {/* Return loads */}
-      {profile ? <ReturnTrips trips={trips} vehicles={ready.vehicles} places={places} onChanged={load} /> : null}
     </Screen>
   );
 }
@@ -265,7 +265,11 @@ function LoadCard({ r, vehicles, onChanged }: { r: OpenCargoRequest; vehicles: V
         <Ionicons name="cube-outline" size={22} color={c.brand} />
         <Text style={[type.subheading, { color: c.text, flex: 1 }]}>{`${r.pickup_name} → ${r.dropoff_name}`}</Text>
       </View>
-      {r.on_the_way ? <Text style={[type.small, { color: c.brand, fontWeight: "600", marginTop: space.xs }]}>{s.onTheWay}</Text> : null}
+      {r.on_the_way || isNeededNow(r.ready_at) ? (
+        <Text style={[type.small, { color: c.brand, fontWeight: "600", marginTop: space.xs }]}>
+          {[isNeededNow(r.ready_at) ? s.neededNow : null, r.on_the_way ? s.onTheWay : null].filter(Boolean).join(" · ")}
+        </Text>
+      ) : null}
       <Text style={[type.small, { color: c.textSoft, marginTop: space.xs }]}>
         {[s.types[r.cargo_type], s.tonnes(r.weight_kg),
           [r.length_cm, r.width_cm, r.height_cm].every((d) => d != null) ? `${r.length_cm}×${r.width_cm}×${r.height_cm} cm` : null,
@@ -343,6 +347,11 @@ function LoadCard({ r, vehicles, onChanged }: { r: OpenCargoRequest; vehicles: V
   );
 }
 
+// Leaving now or soon lists the truck as on the road; a later day lists a planned trip as before.
+type Leaving = "now" | "in1h" | "in3h" | "d0" | "d1" | "d2" | "d3" | "d5" | "d7";
+const LEAVING: Leaving[] = ["now", "in1h", "in3h", "d0", "d1", "d2", "d3", "d5", "d7"];
+const LEAVING_SOON: Partial<Record<Leaving, number>> = { now: 0, in1h: 60, in3h: 180 };
+
 function ReturnTrips({ trips, vehicles, places, onChanged }: { trips: Trip[]; vehicles: Vehicle[]; places: Place[]; onChanged: () => Promise<void> }) {
   const c = useColors();
   const { t, language } = useI18n();
@@ -350,12 +359,17 @@ function ReturnTrips({ trips, vehicles, places, onChanged }: { trips: Trip[]; ve
   const [adding, setAdding] = useState(false);
   const [from, setFrom] = useState<Place | null>(null);
   const [to, setTo] = useState<Place | null>(null);
-  const [days, setDays] = useState(0);
+  const [leaving, setLeaving] = useState<Leaving>("now");
   const [vehicle, setVehicle] = useState<string>(vehicles[0]?.id ?? "");
   const [space_, setSpace] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const dayLabel = (iso: string) => formatKenyaDateTime(`${iso}T09:00:00+03:00`, language).split(",")[0];
+  const leavingLabel = (l: Leaving) => {
+    if (l === "now" || l === "in1h" || l === "in3h") return s.tripWhen[l];
+    const d = Number(l.slice(1));
+    return d === 0 ? s.laterToday : d === 1 ? s.tomorrow : s.inDays(d);
+  };
 
   const add = async () => {
     const v = vehicles.find((x) => x.id === vehicle);
@@ -363,10 +377,12 @@ function ReturnTrips({ trips, vehicles, places, onChanged }: { trips: Trip[]; ve
     if (!from || !to || !v || kg == null) return setFailure(s.tripInvalid);
     setBusy(true);
     setFailure(null);
-    const { error } = await supabase!.rpc("post_return_trip", {
-      p_vehicle: v.id, p_from_name: from.name, p_from_lat: from.lat, p_from_lng: from.lng,
-      p_to_name: to.name, p_to_lat: to.lat, p_to_lng: to.lng, p_leaves_on: nairobiDay(days), p_space_kg: kg,
-    });
+    const route = { p_vehicle: v.id, p_from_name: from.name, p_from_lat: from.lat, p_from_lng: from.lng,
+      p_to_name: to.name, p_to_lat: to.lat, p_to_lng: to.lng, p_space_kg: kg };
+    const soon = LEAVING_SOON[leaving];
+    const { error } = soon != null
+      ? await supabase!.rpc("post_road_space", { ...route, p_leaves_in_min: soon })
+      : await supabase!.rpc("post_return_trip", { ...route, p_leaves_on: nairobiDay(Number(leaving.slice(1))) });
     setBusy(false);
     if (error) return setFailure(error.message || t.common.error);
     setAdding(false);
@@ -383,7 +399,11 @@ function ReturnTrips({ trips, vehicles, places, onChanged }: { trips: Trip[]; ve
       {trips.map((tr) => (
         <Card key={tr.id} style={{ marginBottom: space.sm }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-            <Text style={[type.small, { color: c.text, flex: 1 }]}>{s.tripLine(tr.from_name, tr.to_name, dayLabel(tr.leaves_on), s.tonnes(tr.space_kg))}</Text>
+            <Text style={[type.small, { color: c.text, flex: 1 }]}>
+              {tr.available_until
+                ? s.tripLineNow(tr.from_name, tr.to_name, formatKenyaDateTime(tr.available_until, language).split(", ")[1], s.tonnes(tr.space_kg))
+                : s.tripLine(tr.from_name, tr.to_name, dayLabel(tr.leaves_on), s.tonnes(tr.space_kg))}
+            </Text>
             <Button variant="quiet" label={s.removeTrip}
               onPress={() => void supabase!.rpc("remove_return_trip", { p_trip: tr.id }).then(() => onChanged())} />
           </View>
@@ -391,10 +411,12 @@ function ReturnTrips({ trips, vehicles, places, onChanged }: { trips: Trip[]; ve
       ))}
       {adding ? (
         <Card>
-          <PlacePicker label={s.tripFrom} value={from} onChange={setFrom} places={places} exclude={to ? [to.id] : []} />
+          <ChipGroup<Leaving> label={s.tripDay} value={leaving} onChange={setLeaving}
+            options={LEAVING.map((l) => ({ value: l, label: leavingLabel(l) }))} />
+          {LEAVING_SOON[leaving] != null ? <Text style={[type.small, { color: c.textMuted, marginTop: -space.sm, marginBottom: space.lg }]}>{s.tripNowNote}</Text> : null}
+          <PlacePicker label={LEAVING_SOON[leaving] != null ? s.tripFromNow : s.tripFrom} value={from} onChange={setFrom} places={places}
+            exclude={to ? [to.id] : []} exact={LEAVING_SOON[leaving] != null} />
           <PlacePicker label={s.tripTo} value={to} onChange={setTo} places={places} exclude={from ? [from.id] : []} />
-          <ChipGroup<number> label={s.tripDay} value={days} onChange={setDays}
-            options={[0, 1, 2, 3, 5, 7].map((d) => ({ value: d, label: d === 0 ? s.today : d === 1 ? s.tomorrow : s.inDays(d) }))} />
           {vehicles.length > 1 ? (
             <ChipGroup<string> label={s.tripVehicle} value={vehicle} onChange={setVehicle}
               options={vehicles.map((v) => ({ value: v.id, label: `${displayPlate(v.plate)} · ${s.tonnes(v.capacity_kg ?? 0)}` }))} />

@@ -1,23 +1,24 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Text, View } from "react-native";
 import { router } from "expo-router";
 import { Button, ChipGroup, Field, Loading, Notice, Screen, SectionTitle, Segmented } from "../../components/ui";
 import { PlacePicker } from "../../components/PlacePicker";
+import { WhenPicker, resolveWhen, type When } from "../../components/WhenPicker";
 import { useAuth } from "../../auth/AuthProvider";
 import { useI18n } from "../../i18n";
 import type { CargoType } from "../../i18n/en";
 import { supabase } from "../../lib/supabase";
 import { usePlaces } from "../../lib/places";
-import type { Place } from "../../lib/rides";
-import { formatMoney } from "../../lib/rides";
+import { formatMoney, upcomingDays, type Place, type TimeSlot } from "../../lib/rides";
 import { useWallet } from "../../lib/wallet";
 import { isRestricted } from "../../lib/fees";
-import { CARGO_TYPES, parseCm, parseKg, readyAt } from "../../lib/cargo";
+import { CARGO_TYPES, cargoReadyAt, parseCm, parseKg } from "../../lib/cargo";
 import { space, type, useColors } from "../../theme/tokens";
 
 const newKey = () => `cargo-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
 // Send cargo: what it is, how heavy, where from and to, and when it's ready. Transporters then send prices.
+// "Right now" comes first: often the load is already at the roadside and a truck with space is passing.
 export default function NewCargo() {
   const c = useColors();
   const { t } = useI18n();
@@ -32,11 +33,29 @@ export default function NewCargo() {
   const [from, setFrom] = useState<Place | null>(null);
   const [to, setTo] = useState<Place | null>(null);
   const [note, setNote] = useState("");
-  const [days, setDays] = useState(0);
+  const days = useMemo(() => upcomingDays(new Date(), 14), []);
+  const [when, setWhen] = useState<When>("now");
+  const [day, setDay] = useState(days[1]);
+  const [slot, setSlot] = useState<TimeSlot>("morning");
+  const [spaceNow, setSpaceNow] = useState<number | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [key] = useState(newKey);
+
+  // For a load waiting now, say how many trucks on the road have room for it and are heading the same way.
+  const kgNow = parseKg(weight) ?? 1;
+  useEffect(() => {
+    setSpaceNow(null);
+    if (!supabase || !session || when !== "now" || !from || !to) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      void supabase!.rpc("cargo_space_now", {
+        p_pickup_lat: from.lat, p_pickup_lng: from.lng, p_dropoff_lat: to.lat, p_dropoff_lng: to.lng, p_weight_kg: kgNow,
+      }).then(({ data, error }) => { if (live && !error) setSpaceNow(Number(data)); });
+    }, 400);
+    return () => { live = false; clearTimeout(timer); };
+  }, [session, when, from, to, kgNow]);
 
   if (!session) {
     return (
@@ -69,6 +88,7 @@ export default function NewCargo() {
     setErrors(e);
     if (Object.keys(e).length || !from || !to || kg == null) return;
 
+    const chosen = resolveWhen(when, days, day, slot);
     setBusy(true);
     setFailure(null);
     const { data, error } = await supabase!.rpc("request_cargo", {
@@ -76,7 +96,7 @@ export default function NewCargo() {
       p_length_cm: dims.length, p_width_cm: dims.width, p_height_cm: dims.height, p_needs_loading: loading === "yes",
       p_pickup_name: from.name, p_pickup_lat: from.lat, p_pickup_lng: from.lng, p_pickup_note: note.trim() || null,
       p_dropoff_name: to.name, p_dropoff_lat: to.lat, p_dropoff_lng: to.lng,
-      p_ready_at: readyAt(days).toISOString(), p_idempotency_key: key,
+      p_ready_at: cargoReadyAt(chosen.day, chosen.slot).toISOString(), p_idempotency_key: key,
     });
     setBusy(false);
     if (error) return setFailure(error.message || t.common.error);
@@ -119,8 +139,12 @@ export default function NewCargo() {
       <PlacePicker label={s.to} value={to} onChange={setTo} places={places} exclude={from ? [from.id] : []} exact />
       {errors.to && !to ? <Text style={[type.small, { color: c.danger, marginTop: -space.md, marginBottom: space.md }]}>{errors.to}</Text> : null}
 
-      <ChipGroup<number> label={s.ready} value={days} onChange={setDays}
-        options={[{ value: 0, label: s.readyNow }, { value: 1, label: s.readyTomorrow }, { value: 2, label: s.readyIn2 }, { value: 3, label: s.readyIn3 }]} />
+      <WhenPicker label={s.ready} when={when} onWhen={setWhen} days={days} day={day} onDay={setDay} slot={slot} onSlot={setSlot} nowHint={s.nowHint} />
+      {when === "now" && spaceNow != null ? (
+        <View style={{ marginTop: -space.sm, marginBottom: space.lg }}>
+          <Notice>{spaceNow > 0 ? s.spaceNow(spaceNow) : s.noSpaceNow}</Notice>
+        </View>
+      ) : null}
 
       <Text style={[type.small, { color: c.textMuted, marginBottom: space.md }]}>
         {fee > 0 ? `${s.howItWorks} ${t.wallet.feeOnAccept(formatMoney(fee, wallet?.currency ?? "KES"))}` : s.howItWorks}
