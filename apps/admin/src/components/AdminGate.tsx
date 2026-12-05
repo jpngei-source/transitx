@@ -33,11 +33,16 @@ export function AdminGate({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [stage, setStage] = useState<Stage>({ kind: "loading" });
   const [error, setError] = useState<string | null>(null);
+  // Arrived from a "reset your password" email: after the usual two-factor step, ask for a new password.
+  const [recovery, setRecovery] = useState(() => typeof window !== "undefined" && /type=recovery/.test(window.location.hash));
 
   useEffect(() => {
     if (!supabase) return;
     void supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
+    const { data } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === "PASSWORD_RECOVERY") setRecovery(true);
+      setSession(s);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
@@ -134,6 +139,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
         </Centered>
       );
     case "ready":
+      if (recovery) return <NewPassword onDone={() => setRecovery(false)} />;
       return (
         <AdminContext.Provider value={stage.admin}>
           <Shell admin={stage.admin} onSignOut={signOut}>{children}</Shell>
@@ -147,6 +153,16 @@ function SignIn() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resetSent, setResetSent] = useState(false);
+  const forgot = async () => {
+    if (!email.trim()) return setError("Type your email above first, then press “Forgot password?” again.");
+    setBusy(true);
+    setError(null);
+    const { error: err } = await supabase!.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/` });
+    setBusy(false);
+    if (err) return setError(err.message);
+    setResetSent(true);
+  };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -163,6 +179,42 @@ function SignIn() {
         <label>Password<input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
         {error ? <p className="error">{error}</p> : null}
         <button className="btn" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
+      </form>
+      {resetSent ? (
+        <p className="success">If that email belongs to an account, a reset link is on its way. Open it on this computer.</p>
+      ) : (
+        <button className="btn quiet" disabled={busy} onClick={() => void forgot()}>Forgot password?</button>
+      )}
+    </Centered>
+  );
+}
+
+// Last step of a password reset: the person has already passed the two-factor check.
+function NewPassword({ onDone }: { onDone: () => void }) {
+  const [password, setPassword] = useState("");
+  const [again, setAgain] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (password.length < 10) return setError("Use at least 10 characters.");
+    if (password !== again) return setError("The two passwords don't match.");
+    setBusy(true);
+    setError(null);
+    const { error: err } = await supabase!.auth.updateUser({ password });
+    setBusy(false);
+    if (err) return setError(err.message);
+    window.history.replaceState(null, "", window.location.pathname);
+    onDone();
+  };
+  return (
+    <Centered title="Choose a new password">
+      <p className="muted">Pick a password you don&apos;t use anywhere else. A password manager can remember it for you.</p>
+      <form onSubmit={submit} className="stack">
+        <label>New password<input type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+        <label>New password again<input type="password" autoComplete="new-password" required value={again} onChange={(e) => setAgain(e.target.value)} /></label>
+        {error ? <p className="error">{error}</p> : null}
+        <button className="btn" disabled={busy}>{busy ? "Saving…" : "Save new password"}</button>
       </form>
     </Centered>
   );
