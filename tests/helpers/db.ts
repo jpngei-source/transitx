@@ -38,7 +38,12 @@ const SUPABASE_STUB = `
   grant execute on function auth.uid(), auth.jwt() to anon, authenticated, service_role;
 `;
 
-export async function freshDb(): Promise<PGlite> {
+/**
+ * A database with every migration applied. Pilot extras (quick start for drivers on an ID alone, and
+ * the welcome bonus) are switched off unless { pilot: true } is passed, so the other tests check the
+ * full rules and exact balances.
+ */
+export async function freshDb(opts: { pilot?: boolean } = {}): Promise<PGlite> {
   const db = new PGlite({ extensions: { postgis, btree_gist } });
   await db.exec(SUPABASE_STUB);
   const files = readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith(".sql") && !f.includes("storage")).sort();
@@ -49,6 +54,7 @@ export async function freshDb(): Promise<PGlite> {
       throw new Error(`Migration ${f} failed: ${(e as Error).message}`);
     }
   }
+  if (!opts.pilot) await db.exec(`update public.launch_settings set pilot_quick_start = false, signup_bonus_minor = 0`);
   return db;
 }
 

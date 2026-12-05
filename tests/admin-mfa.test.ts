@@ -19,7 +19,7 @@ describe("administrator powers require two-factor sign-in", () => {
       const s = (await db.query<{ id: string }>(
         `insert into public.verification_submissions (user_id, country_code, capability) values ($1, 'KE', 'identity') returning id`,
         [driver])).rows[0].id;
-      for (const t of ["national_id_or_passport", "selfie"]) {
+      for (const t of ["national_id_front", "national_id_back"]) {
         await db.query(
           `insert into public.verification_documents (submission_id, document_type, storage_path) values ($1, $2, $3)`,
           [s, t, `${driver}/${s}/${t}.jpg`]);

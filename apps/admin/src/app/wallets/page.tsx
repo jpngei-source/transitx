@@ -21,7 +21,7 @@ const SERVICE_LABELS: Record<string, string> = {
   motorbike: "Boda boda", tuktuk: "Tuk-tuk", car: "Taxi (car)", ride_share: "Shared ride (per booking)", cargo: "Cargo", matatu: "Matatu & bus",
 };
 const ORDER = ["motorbike", "tuktuk", "car", "ride_share", "cargo", "matatu"];
-const KIND_LABELS: Record<string, string> = { topup: "Top-up", connection_fee: "Fee", fee_refund: "Fee returned", adjustment: "Correction" };
+const KIND_LABELS: Record<string, string> = { topup: "Top-up", connection_fee: "Fee", fee_refund: "Fee returned", adjustment: "Correction", bonus: "Welcome bonus", promo: "Promo code" };
 const PERIODS = [
   { label: "Today", days: 0 },
   { label: "Last 7 days", days: 7 },

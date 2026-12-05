@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
 
-export type TrustBadge = "basic" | "contact_verified" | "identity_verified" | "provider_pending" | "provider_verified";
+export type TrustBadge = "basic" | "contact_verified" | "identity_verified" | "id_submitted" | "provider_pending" | "provider_verified";
 export type AppMode = "travel" | "provide";
 export type CodeChannel = "email" | "sms";
 

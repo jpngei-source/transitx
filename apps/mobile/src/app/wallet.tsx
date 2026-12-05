@@ -8,8 +8,9 @@ import { supabase } from "../lib/supabase";
 import { formatKenyaDateTime, formatMoney } from "../lib/rides";
 import { displayKenyanPhone, toKenyanE164 } from "../lib/phone";
 import {
-  claimSendMoney, cleanMpesaCode, mySendMoneyClaims, parseShillings, recheckTopUps, sendMoneyDetails, startTopUp, topUpStatus,
-  TopUpError, useWallet, type FeeService, type SendMoneyClaim, type SendMoneyDetails, type WalletEntry,
+  claimSendMoney, cleanMpesaCode, mySendMoneyClaims, mySignupBonus, parseShillings, recheckTopUps, redeemPromo, sendMoneyDetails,
+  startTopUp, topUpStatus, TopUpError, useWallet, type FeeService, type SendMoneyClaim, type SendMoneyDetails, type SignupBonus,
+  type WalletEntry,
 } from "../lib/wallet";
 import { space, type, useColors } from "../theme/tokens";
 
@@ -35,6 +36,10 @@ export default function WalletScreen() {
   const [sendMoney, setSendMoney] = useState<SendMoneyDetails | null>(null);
   const [claims, setClaims] = useState<SendMoneyClaim[]>([]);
   const [code, setCode] = useState("");
+  const [bonus, setBonus] = useState<SignupBonus | null>(null);
+  const [promo, setPromo] = useState("");
+  const [promoBusy, setPromoBusy] = useState(false);
+  const [promoMessage, setPromoMessage] = useState<{ tone: "info" | "danger"; text: string } | null>(null);
 
   const loadEntries = useCallback(async () => {
     if (!supabase || !session) return;
@@ -53,7 +58,14 @@ export default function WalletScreen() {
     setClaims(c);
   }, [session]);
 
-  useFocusEffect(useCallback(() => { void reload(); void loadEntries(); void loadSendMoney(); }, [reload, loadEntries, loadSendMoney]));
+  const loadBonus = useCallback(async () => {
+    if (!session) return;
+    setBonus(await mySignupBonus());
+  }, [session]);
+
+  useFocusEffect(useCallback(() => { void reload(); void loadEntries(); void loadSendMoney(); void loadBonus(); },
+    [reload, loadEntries, loadSendMoney, loadBonus]));
+  useEffect(() => { void loadBonus(); }, [wallet?.balance_minor, loadBonus]);
   useEffect(() => { void loadSendMoney(); }, [wallet?.balance_minor, loadSendMoney]);
   useEffect(() => { void loadEntries(); }, [wallet?.balance_minor, loadEntries]);
 
@@ -124,6 +136,26 @@ export default function WalletScreen() {
     }
   };
 
+  const applyPromo = async () => {
+    if (!promo.trim()) return;
+    setPromoBusy(true);
+    setPromoMessage(null);
+    try {
+      const r = await redeemPromo(promo);
+      if (r.ok) {
+        setPromo("");
+        setPromoMessage({ tone: "info", text: t.wallet.promoAdded(formatMoney(r.amount_minor, wallet.currency)) });
+        void reload();
+      } else {
+        setPromoMessage({ tone: "danger", text: r.message || t.common.error });
+      }
+    } catch (e) {
+      setPromoMessage({ tone: "danger", text: (e as TopUpError).message || t.common.error });
+    } finally {
+      setPromoBusy(false);
+    }
+  };
+
   const topUp = async () => {
     if (!chosen || amountError || !phoneE164) return;
     setBusy(true);
@@ -153,6 +185,24 @@ export default function WalletScreen() {
       {!wallet.fees_enabled ? (
         <View style={{ marginTop: space.md }}><Notice>{t.wallet.freePeriod}</Notice></View>
       ) : null}
+      {bonus && !bonus.unlocked ? (
+        <View style={{ marginTop: space.md }}>
+          <Notice>{t.wallet.bonusLocked(formatMoney(bonus.amount_minor, wallet.currency), formatMoney(bonus.unlock_topup_minor, wallet.currency))}</Notice>
+        </View>
+      ) : null}
+
+      <SectionTitle>{t.wallet.promoTitle}</SectionTitle>
+      <Field
+        label={t.wallet.promoLabel}
+        autoCapitalize="characters"
+        autoCorrect={false}
+        maxLength={24}
+        value={promo}
+        onChangeText={(v) => { setPromo(v); setPromoMessage(null); }}
+        placeholder="BODA50"
+      />
+      {promoMessage ? <Notice tone={promoMessage.tone}>{promoMessage.text}</Notice> : null}
+      <Button variant="secondary" label={t.wallet.promoButton} loading={promoBusy} disabled={!promo.trim()} onPress={() => void applyPromo()} />
 
       <SectionTitle>{t.wallet.topUp}</SectionTitle>
       <ChipGroup<number>

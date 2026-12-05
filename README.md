@@ -100,6 +100,10 @@ The full list comes from [GeoNames](https://www.geonames.org) and is licensed un
 
 Until the till's Daraja Go Live is done, the owner can collect wallet top-ups on their own M-Pesa number: set the number and name on the admin site's **Send Money top-ups** page and switch it on. People send money, type the M-Pesa code in the app, and an administrator approves each one after checking the M-Pesa message. See ADR 0013.
 
+## Pilot & promotions
+
+For the small-town test (ADR 0014). Every new account gets a KSh 20 welcome bonus that is added after its first top-up of KSh 10 or more. The owner creates promo codes on the admin site's **Pilot & promotions** page; people type them in the wallet and the money arrives at once (once per person per code). While **quick start** is on, drivers go live with the front and back of their national ID; their other documents still go to the verification queue, and passengers see **ID added** until everything is approved (**Fully compliant**).
+
 ## Secrets
 
 All keys live in Supabase Edge Function secrets (see `.env.example` for the names). No secret is ever committed or shipped in an app. The `.env` files are git-ignored.

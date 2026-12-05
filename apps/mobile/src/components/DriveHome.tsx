@@ -19,8 +19,10 @@ type Journey = {
 type State =
   | { kind: "loading" }
   | { kind: "failed" }
-  | { kind: "unverified"; identity?: Status; driver?: Status; commercial?: Status }
-  | { kind: "ready"; share: boolean; onDemand: boolean; online: boolean; vehicles: number; journeys: Journey[] };
+  | { kind: "unverified"; quickStart: boolean; identity?: Status; driver?: Status; commercial?: Status }
+  | { kind: "ready"; share: boolean; onDemand: boolean; online: boolean; vehicles: number; journeys: Journey[];
+      quickStart: boolean; fullyCompliant: boolean };
+type PilotStatus = { pilot_quick_start: boolean; id_submitted: boolean; id_approved: boolean; fully_compliant: boolean };
 
 /**
  * Drive & Earn home: the verification steps until one way of driving is approved, then on-demand rides
@@ -35,11 +37,14 @@ export function DriveHome() {
   const load = useCallback(async () => {
     if (!supabase || !session) return;
     const uid = session.user.id;
-    const [can, me] = await Promise.all([
+    const [can, me, pilotRes] = await Promise.all([
       supabase.rpc("can_share_journeys", { p_user: uid }),
       supabase.rpc("my_driver_status"),
+      supabase.rpc("my_pilot_status"),
     ]);
-    if (can.error || me.error) return setState({ kind: "failed" });
+    if (can.error || me.error || pilotRes.error) return setState({ kind: "failed" });
+    const pilot = (pilotRes.data as PilotStatus[] | null)?.[0];
+    const quickStart = !!pilot?.pilot_quick_start;
     const status = (me.data as { can_drive: boolean; online: boolean }[] | null)?.[0];
     const share = !!can.data;
     const onDemand = !!status?.can_drive;
@@ -53,7 +58,7 @@ export function DriveHome() {
       if (subs.error) return setState({ kind: "failed" });
       const latest = (cap: string) => (subs.data as { capability: string; status: Status }[]).find((s) => s.capability === cap)?.status;
       return setState({
-        kind: "unverified", identity: latest("identity"), driver: latest("share_private_journeys"),
+        kind: "unverified", quickStart, identity: latest("identity"), driver: latest("share_private_journeys"),
         commercial: latest("drive_commercial_passengers"),
       });
     }
@@ -68,7 +73,10 @@ export function DriveHome() {
         .order("departs_at"),
     ]);
     if (v.error || j.error) return setState({ kind: "failed" });
-    setState({ kind: "ready", share, onDemand, online: !!status?.online, vehicles: v.count ?? 0, journeys: j.data as Journey[] });
+    setState({
+      kind: "ready", share, onDemand, online: !!status?.online, vehicles: v.count ?? 0, journeys: j.data as Journey[],
+      quickStart, fullyCompliant: !!pilot?.fully_compliant,
+    });
   }, [session]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
@@ -109,6 +117,18 @@ export function DriveHome() {
       );
     };
     return (
+      <>
+      {state.quickStart && state.identity !== "pending" && state.identity !== "approved" ? (
+        <Card style={{ borderColor: c.brand, marginBottom: space.lg }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, marginBottom: space.sm }}>
+            <Text style={[type.heading, { color: c.text, flex: 1 }]}>{t.drive.quickStartTitle}</Text>
+            <VehicleArt kind="boda" width={64} />
+          </View>
+          <Text style={[type.body, { color: c.textSoft, marginBottom: space.md }]}>{t.drive.quickStartBody}</Text>
+          <Button label={t.drive.quickStartButton}
+            onPress={() => router.push({ pathname: "/verification/[capability]", params: { capability: "identity" } })} />
+        </Card>
+      ) : null}
       <Card>
         <Text style={[type.heading, { color: c.text, marginBottom: space.sm }]}>{t.drive.offerRides}</Text>
         <Text style={[type.body, { color: c.textSoft, marginBottom: space.sm }]}>{t.drive.verifyIntro}</Text>
@@ -120,6 +140,7 @@ export function DriveHome() {
           <Button label={t.drive.continueVerification} onPress={() => router.push("/verification")} />
         </View>
       </Card>
+      </>
     );
   }
 
@@ -136,6 +157,16 @@ export function DriveHome() {
         <Text style={[type.small, { color: c.textSoft, marginBottom: space.md }]}>
           {state.onDemand ? t.ondemand.driveIntro : t.ondemand.needChecks}
         </Text>
+        {state.onDemand && state.fullyCompliant ? (
+          <Text style={[type.small, { color: c.success, fontWeight: "600", marginBottom: space.md }]}>{`✓ ${t.drive.fullyCompliant}`}</Text>
+        ) : null}
+        {state.onDemand && !state.fullyCompliant && state.quickStart ? (
+          <View style={{ marginBottom: space.md }}>
+            <Notice>{t.drive.quickStartLive}</Notice>
+            <Button variant="secondary" label={t.drive.addDocuments}
+              onPress={() => router.push({ pathname: "/verification/[capability]", params: { capability: "drive_commercial_passengers" } })} />
+          </View>
+        ) : null}
         {state.onDemand ? (
           <Button label={state.online ? t.ondemand.requests : t.ondemand.goOnline}
             onPress={() => router.push(state.vehicles ? "/drive/online" : "/drive/vehicles")} />

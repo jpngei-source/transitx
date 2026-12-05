@@ -19,7 +19,7 @@ export type Wallet = {
 
 export type WalletEntry = {
   id: string;
-  kind: "topup" | "connection_fee" | "fee_refund" | "adjustment";
+  kind: "topup" | "connection_fee" | "fee_refund" | "adjustment" | "bonus" | "promo";
   amount_minor: number;
   balance_after: number;
   reference: string;
@@ -125,4 +125,26 @@ export async function mySendMoneyClaims(): Promise<SendMoneyClaim[]> {
 export function cleanMpesaCode(input: string): string | null {
   const code = input.replace(/\s+/g, "").toUpperCase();
   return /^[A-Z0-9]{10}$/.test(code) ? code : null;
+}
+
+export type SignupBonus = { amount_minor: number; unlocked: boolean; unlock_topup_minor: number };
+
+/** The welcome bonus: locked until the first qualifying top-up, then added to the wallet once. */
+export async function mySignupBonus(): Promise<SignupBonus | null> {
+  if (!supabase) return null;
+  const { data } = await supabase.rpc("my_signup_bonus");
+  const row = (data as SignupBonus[] | null)?.[0];
+  return row ? { ...row, amount_minor: Number(row.amount_minor), unlock_topup_minor: Number(row.unlock_topup_minor) } : null;
+}
+
+export type PromoResult = { ok: boolean; message: string | null; amount_minor: number; balance_minor: number };
+
+/** Redeems a promo code. A wrong code comes back as ok: false with a message to show. */
+export async function redeemPromo(code: string): Promise<PromoResult> {
+  if (!supabase) throw new TopUpError("", 0);
+  const { data, error } = await supabase.rpc("redeem_promo_code", { p_code: code });
+  if (error) throw new TopUpError(error.message, 400);
+  const row = (data as PromoResult[] | null)?.[0];
+  if (!row) throw new TopUpError("", 0);
+  return { ...row, amount_minor: Number(row.amount_minor), balance_minor: Number(row.balance_minor) };
 }
