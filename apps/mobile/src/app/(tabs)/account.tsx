@@ -77,6 +77,14 @@ export default function Account() {
           onPress={() => router.push("/safety/contacts")}
         />
       ) : null}
+      {session ? (
+        <Row
+          icon="construct-outline"
+          label={t.roadHelp.listYours}
+          hint={t.roadHelp.listYoursHint}
+          onPress={() => router.push("/road-help/listings")}
+        />
+      ) : null}
 
       <View style={{ marginTop: space.lg, gap: space.sm }}>
         <Text style={[type.small, { color: c.textSoft, fontWeight: "600" }]}>{t.account.mode}</Text>

@@ -82,7 +82,8 @@ describe("wallet and connection fees", () => {
     assert.equal(Number(w.balance_minor), 0);
     assert.equal(Number(w.topup_min_minor), 1000);
     assert.equal(Number(w.topup_max_minor), 100000);
-    assert.deepEqual(w.fees, { car: 1000, motorbike: 500, tuktuk: 500, ride_share: 1000, cargo: 1000, matatu: 1000, booking_link: 500 });
+    assert.deepEqual(w.fees, { car: 1000, motorbike: 500, tuktuk: 500, ride_share: 1000, cargo: 1000, matatu: 1000, booking_link: 500,
+      road_help_listing: 10000, road_help_contacts: 2000 });
 
     await online(db, taxi, taxiCar);
     const ride = await requestRide(db, amina, "car");
