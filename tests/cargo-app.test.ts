@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hoursLeft, nairobiDay, parseCm, parseKg, readyAt } from "../apps/mobile/src/lib/cargo.ts";
+import { cargoReadyAt, hoursLeft, isNeededNow, nairobiDay, parseCm, parseKg } from "../apps/mobile/src/lib/cargo.ts";
 
 test("weights are whole kilograms from 1 to 60,000", () => {
   assert.equal(parseKg("1000"), 1000);
@@ -23,14 +23,24 @@ test("sizes are optional, but a typed size must be sensible", () => {
   assert.equal(parseCm("1.2", 300), undefined);
 });
 
-test("ready times: now, or 8 am Nairobi time on a later day", () => {
-  const now = new Date("2026-12-04T20:30:00Z"); // 23:30 in Nairobi
-  assert.equal(readyAt(0, now).toISOString(), now.toISOString());
-  // 23:30 EAT on the 4th: tomorrow is the 5th, at 08:00 EAT = 05:00 UTC.
-  assert.equal(readyAt(1, now).toISOString(), "2026-12-05T05:00:00.000Z");
+test("ready times follow the quick choices, in Nairobi time", () => {
+  const now = new Date("2026-12-05T07:00:00Z"); // 10:00 in Nairobi on the 5th
+  assert.equal(cargoReadyAt("2026-12-05", "now", now).toISOString(), now.toISOString());
+  assert.equal(cargoReadyAt("2026-12-05", "any", now).toISOString(), "2026-12-05T10:00:00.000Z", "later today is three hours on");
+  assert.equal(cargoReadyAt("2026-12-06", "morning", now).toISOString(), "2026-12-06T05:00:00.000Z", "08:00 EAT");
+  assert.equal(cargoReadyAt("2026-12-06", "afternoon", now).toISOString(), "2026-12-06T10:00:00.000Z");
+  assert.equal(cargoReadyAt("2026-12-06", "evening", now).toISOString(), "2026-12-06T14:00:00.000Z");
+  assert.equal(cargoReadyAt("2026-12-08", "any", now).toISOString(), "2026-12-08T05:00:00.000Z");
+  assert.equal(cargoReadyAt("2026-12-05", "morning", now).toISOString(), now.toISOString(), "a part of today already under way means now");
   const late = new Date("2026-12-04T22:30:00Z"); // already 01:30 on the 5th in Nairobi
-  assert.equal(readyAt(1, late).toISOString(), "2026-12-06T05:00:00.000Z", "uses the Nairobi date, not UTC");
-  assert.equal(readyAt(3, now).toISOString(), "2026-12-07T05:00:00.000Z");
+  assert.equal(cargoReadyAt("2026-12-05", "afternoon", late).toISOString(), "2026-12-05T10:00:00.000Z", "uses the Nairobi date, not UTC");
+});
+
+test("a load ready within two hours is needed now", () => {
+  const now = Date.parse("2026-12-05T07:00:00Z");
+  assert.equal(isNeededNow("2026-12-05T07:00:00Z", now), true);
+  assert.equal(isNeededNow("2026-12-05T09:00:00Z", now), true);
+  assert.equal(isNeededNow("2026-12-05T09:01:00Z", now), false);
 });
 
 test("return-trip days follow the Nairobi calendar", () => {

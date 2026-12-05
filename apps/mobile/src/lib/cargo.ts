@@ -1,6 +1,7 @@
 // Cargo: types and pure helpers shared by the cargo owner's and the transporter's screens.
 
 import type { CargoType } from "../i18n/en";
+import type { TimeSlot } from "./rides";
 
 export const CARGO_TYPES: CargoType[] = [
   "general", "building_materials", "farm_produce", "household", "fragile", "perishable", "machinery", "livestock", "other",
@@ -63,12 +64,22 @@ export function hoursLeft(until: string, now = Date.now()): string {
   return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min` : `${m} min`;
 }
 
-/** When the cargo is ready: now, or 8 am Nairobi time a number of days ahead. */
-export function readyAt(daysAhead: number, now = new Date()): Date {
-  if (daysAhead <= 0) return now;
-  const EAT = 3 * 3_600_000;
-  const local = new Date(now.getTime() + EAT);
-  return new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + daysAhead, 8) - EAT);
+const READY_TIME: Record<Exclude<TimeSlot, "now">, string> = { any: "08:00", morning: "08:00", afternoon: "13:00", evening: "17:00" };
+
+/**
+ * When the cargo is ready, from the same quick choices as a shared ride: right now; later today (three hours
+ * from now, so it isn't treated as a roadside load); or the start of a part of a later day, in Nairobi time.
+ */
+export function cargoReadyAt(day: string, slot: TimeSlot, now = new Date()): Date {
+  if (slot === "now") return now;
+  if (slot === "any" && day === nairobiDay(0, now)) return new Date(now.getTime() + 3 * 3_600_000);
+  const at = new Date(`${day}T${READY_TIME[slot]}:00+03:00`);
+  return at.getTime() < now.getTime() ? now : at;
+}
+
+/** Ready within two hours: the server treats it as a load waiting at the roadside. */
+export function isNeededNow(readyAtIso: string, now = Date.now()): boolean {
+  return Date.parse(readyAtIso) <= now + 2 * 3_600_000;
 }
 
 /** A weight typed in kg, or null if it isn't between 1 and 60,000. */

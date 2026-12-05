@@ -186,7 +186,7 @@ describe("cargo requests, quotes and jobs", () => {
   });
 
   test("a short wallet stops the agreement for both, and the other side can pay both fees", async () => {
-    const broke = await createAuthUser(db, { name: "Wanjiku", phone: "254711000042" });
+    const broke = await createAuthUser(db, { name: "Wanjiku", phone: "254711000047" });
     await topUp(db, broke, 10);
     const req = await ask(db, broke, { kg: 500 });
     const q = await quote(db, achieng, req, aPickup, 3000);
@@ -237,7 +237,8 @@ describe("cargo requests, quotes and jobs", () => {
   });
 
   test("requests last 24 hours; a counter-offer near the end gives two more hours", async () => {
-    const req = await ask(db, farmer, { kg: 500 });
+    // Ready tomorrow, so not a right-now load (those close after 6 hours, tested below).
+    const req = await ask(db, farmer, { kg: 500, ready: new Date(Date.now() + 20 * 3_600_000) });
     const r = await one<{ hours: number }>(db, `select round(extract(epoch from expires_at - created_at) / 3600) hours from public.cargo_requests where id = $1`, [req]);
     assert.equal(Number(r.hours), 24);
     const q = await quote(db, achieng, req, aPickup, 3000);
@@ -259,5 +260,62 @@ describe("cargo requests, quotes and jobs", () => {
     assert.equal((await asUser(db, farmer, () => rows(db, `select * from public.cargo_requests where id = $1`, [req]))).length, 0);
     const mine = await asUser(db, shopkeeper, () => rows<{ request_id: string; quotes: number }>(db, `select * from public.my_cargo_requests()`));
     assert.ok(mine.some((m) => m.request_id === req));
+  });
+
+  test("right now: a truck on the road with space is told about a load ready now, which closes after 6 hours", async () => {
+    const otieno = await createAuthUser(db, { name: "Otieno Haulage", phone: "254711000037" });
+    const trader = await createAuthUser(db, { name: "Wanjiru", phone: "254711000048" });
+    await approve(db, owner, otieno, "identity");
+    await approve(db, owner, otieno, "carry_cargo_for_hire");
+    const oLorry = await truck(db, otieno, "lorry", "kdf 808h", 10000);
+    // Based in Eldoret, far from Nairobi: only being on the road brings this load to him.
+    await profile(db, otieno, ELDORET);
+    const onRoad = (mins: number, kg: number) => asUser(db, otieno, async () => (await one<{ id: string }>(db,
+      `select public.post_road_space($1, $2, $3, $4, $5, $6, $7, $8, $9) id`,
+      [oLorry, WESTLANDS.name, WESTLANDS.lat, WESTLANDS.lng, NAKURU.name, NAKURU.lat, NAKURU.lng, mins, kg])).id);
+
+    await assert.rejects(onRoad(200, 5000), /within 3 hours/);
+    await assert.rejects(onRoad(0, 12000), /capacity/);
+    await onRoad(30, 6000);
+    const trip = await onRoad(0, 5000);
+    const live = await rows<{ id: string; leaves_on: string; hours: string }>(db,
+      `select id, leaves_on::text, round(extract(epoch from available_until - leaves_at) / 3600) hours
+         from public.cargo_return_trips where vehicle_id = $1 and active`, [oLorry]);
+    assert.deepEqual(live.map((x) => x.id), [trip], "a new on-the-road offer replaces the last one for that truck");
+    assert.equal(Number(live[0].hours), 2);
+
+    const spaceNow = (kg: number) => asUser(db, trader, async () => Number((await one<{ n: number }>(db,
+      `select public.cargo_space_now($1, $2, $3, $4, $5) n`, [INDUSTRIAL_AREA.lat, INDUSTRIAL_AREA.lng, NAKURU.lat, NAKURU.lng, kg])).n));
+    assert.equal(await spaceNow(3000), 1, "the sender sees one truck heading their way now");
+    assert.equal(await spaceNow(8000), 0, "not enough space for 8 t");
+
+    const now = await ask(db, trader, { kg: 3000, from: INDUSTRIAL_AREA });
+    const told = await rows<{ user_id: string; data: { on_road_now: boolean; urgent: boolean } }>(db,
+      `select user_id, data from public.notifications where kind = 'cargo_requested' and data ->> 'cargo_request_id' = $1 order by id`, [now]);
+    // Everyone is told at once; ranking decides who makes the cut when more than 15 could take it.
+    const o = told.find((n) => n.user_id === otieno);
+    assert.ok(o, "the truck on the road is told although its base is far away");
+    assert.equal(o.data.on_road_now, true);
+    assert.equal(o.data.urgent, true);
+    assert.equal(told.filter((n) => n.data.on_road_now).length, 1);
+    const r = await one<{ urgent: boolean; hours: string }>(db,
+      `select urgent, round(extract(epoch from expires_at - created_at) / 3600) hours from public.cargo_requests where id = $1`, [now]);
+    assert.equal(r.urgent, true);
+    assert.equal(Number(r.hours), 6);
+    assert.ok((await openFor(db, otieno)).some((x) => x.request_id === now && x.on_the_way), "he can quote although it's beyond his reach");
+
+    const later = await ask(db, trader, { kg: 3000, from: INDUSTRIAL_AREA, ready: new Date(Date.now() + 20 * 3_600_000) });
+    const l = await one<{ urgent: boolean; on_road: string | null }>(db,
+      `select r.urgent, (select n.data ->> 'on_road_now' from public.notifications n where n.kind = 'cargo_requested'
+         and n.data ->> 'cargo_request_id' = r.id::text and n.user_id = $2) on_road from public.cargo_requests r where r.id = $1`, [later, otieno]);
+    assert.equal(l.urgent, false, "a load ready tomorrow is not urgent");
+    assert.equal(l.on_road, "false");
+
+    // Two hours after leaving the offer lapses by itself.
+    await db.query(`update public.cargo_return_trips set leaves_at = now() - interval '3 hours', available_until = now() - interval '1 hour' where id = $1`, [trip]);
+    assert.equal(await spaceNow(3000), 0);
+    await db.query(`select public.expire_cargo_requests()`);
+    assert.equal((await one<{ active: boolean }>(db, `select active from public.cargo_return_trips where id = $1`, [trip])).active, false);
+    for (const id of [now, later]) await asUser(db, trader, () => db.query(`select public.cancel_cargo_request($1)`, [id]));
   });
 });

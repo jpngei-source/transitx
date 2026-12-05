@@ -22,15 +22,15 @@ export function resolveWhen(when: When, days: string[], day: string, slot: TimeS
   }
 }
 
-export function WhenPicker({ when, onWhen, days, day, onDay, slot, onSlot, nowHint }: {
-  when: When; onWhen: (w: When) => void; days: string[];
+export function WhenPicker({ when, onWhen, days, day, onDay, slot, onSlot, nowHint, label }: {
+  label?: string; when: When; onWhen: (w: When) => void; days: string[];
   day: string; onDay: (d: string) => void; slot: TimeSlot; onSlot: (s: TimeSlot) => void; nowHint: string;
 }) {
   const c = useColors();
   const { t, language } = useI18n();
   return (
     <>
-      <ChipGroup<When> label={t.travel.leaving} value={when} onChange={onWhen}
+      <ChipGroup<When> label={label ?? t.travel.leaving} value={when} onChange={onWhen}
         options={WHEN.map((w) => ({ value: w, label: t.travel.whenOptions[w] }))} />
       {when === "now" ? <Text style={[type.small, { color: c.textMuted, marginTop: -space.sm, marginBottom: space.lg }]}>{nowHint}</Text> : null}
       {when === "other" ? (

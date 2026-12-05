@@ -8,7 +8,7 @@ export type NoticeData = {
   request_id?: string; quote_id?: string; ride_id?: string | null; price_minor?: number; negotiated?: boolean;
   level?: number; of?: number; rule?: AbuseRule; days?: number | null; note?: string; overturned?: boolean;
   cargo_request_id?: string; cargo_quote_id?: string; cargo_job_id?: string | null; owner_name?: string; provider_name?: string;
-  weight_kg?: number; cargo_type?: CargoType; on_the_way?: boolean;
+  weight_kg?: number; cargo_type?: CargoType; on_the_way?: boolean; on_road_now?: boolean;
   departure_id?: string; transit_booking_id?: string; route?: string; when?: string;
 };
 export type CargoType = "general" | "household" | "building_materials" | "farm_produce" | "livestock" | "fragile" | "perishable" | "machinery" | "other";
@@ -192,7 +192,7 @@ export const en = {
       account_restricted: (d: NoticeData) => `Your account is restricted for ${n(d.days ?? 0, "day")}. “${d.note}” You can appeal.`,
       account_case_closed: (d: NoticeData) => `An administrator looked at your account and took no action. “${d.note}”`,
       appeal_decided: (d: NoticeData) => d.overturned ? `Your appeal was accepted and the restriction is lifted. “${d.note}”` : `Your appeal was looked at and the restriction stays. “${d.note}”`,
-      cargo_requested: (d: NoticeData) => `${d.on_the_way ? "On your way: " : "New cargo: "}${d.weight_kg?.toLocaleString("en-KE")} kg from ${d.pickup} to ${d.dropoff}. Send a price.`,
+      cargo_requested: (d: NoticeData) => `${d.on_road_now ? "Needed now, on your road: " : d.on_the_way ? "On your way: " : "New cargo: "}${d.weight_kg?.toLocaleString("en-KE")} kg from ${d.pickup} to ${d.dropoff}. Send a price.`,
       cargo_quote_received: (d: NoticeData) => `${d.provider_name} can carry your cargo to ${d.dropoff} for ${ksh(d.amount_minor)}.`,
       cargo_countered: (d: NoticeData) => d.to === "provider" ? `${d.owner_name} offered ${ksh(d.amount_minor)} for ${d.pickup} to ${d.dropoff}.` : `${d.provider_name} answered with ${ksh(d.amount_minor)}.`,
       cargo_agreed: (d: NoticeData) => d.to === "provider" ? `${d.owner_name} accepted ${ksh(d.amount_minor)}. Collect from ${d.pickup}.` : `${d.provider_name} accepted ${ksh(d.amount_minor)}.`,
@@ -829,9 +829,12 @@ export const en = {
     note: "Note for the transporter (optional)",
     notePlaceholder: "e.g. Gate B, ask for Halima",
     ready: "When is it ready?",
-    readyNow: "Now", readyTomorrow: "Tomorrow", readyIn2: "In 2 days", readyIn3: "In 3 days",
+    nowHint: "For a load that's waiting now. Trucks already on the road near you are told first, and the request stays open for 6 hours.",
+    spaceNow: (n: number) => (n === 1 ? "1 truck with enough space is on the road heading your way now." : `${n} trucks with enough space are on the road heading your way now.`),
+    noSpaceNow: "No truck has said it's on the road your way right now. Transporters near you are still told straight away.",
+    neededNow: "Needed now",
     ask: "Ask for prices",
-    howItWorks: "Up to 10 transporters near you are told, starting with any already heading that way. Requests stay open for 24 hours. The price you agree is paid to the transporter directly; the Sojona fee is charged to both of you only when a price is agreed.",
+    howItWorks: "Transporters near you are told, starting with trucks already on the road or heading that way. A load needed now stays open for 6 hours, others for 24 hours. The price you agree is paid to the transporter directly; the Sojona fee is charged to both of you only when a price is agreed.",
     statuses: { open: "Getting prices", agreed: "Agreed", cancelled: "Cancelled", expired: "Ended" } as Record<string, string>,
     jobStatuses: {
       agreed: "Waiting for collection", collected: "On the way", delivered: "Delivered",
@@ -906,10 +909,14 @@ export const en = {
     ownerOffers: (name: string, p: string) => `${name} offers ${p}.`,
     jobsTitle: "Your cargo jobs",
     noJobs: "No jobs yet",
-    tripsTitle: "Going somewhere with space?",
-    tripsIntro: "List a trip you're already making, such as a return journey, and loads along it reach you first, even beyond your usual reach.",
+    tripsTitle: "On the road with space?",
+    tripsIntro: "Driving empty or half empty, or about to leave? Say where you're heading and loads along your way reach you first, even beyond your usual reach.",
+    tripFromNow: "Where you are now",
+    tripWhen: { now: "On the road now", in1h: "Within an hour", in3h: "Within 3 hours" },
+    tripNowNote: "Senders with a load waiting now see your truck straight away. This drops off by itself 2 hours after you leave.",
+    tripLineNow: (from: string, to: string, until: string, kg: string) => `${from} → ${to} · on the road until ${until} · ${kg} free`,
     tripFrom: "From", tripTo: "To", tripDay: "Leaving", tripSpace: "Space (kg)", tripVehicle: "Vehicle",
-    today: "Today", tomorrow: "Tomorrow", inDays: (n: number) => `In ${n} days`,
+    today: "Today", laterToday: "Later today", tomorrow: "Tomorrow", inDays: (n: number) => `In ${n} days`,
     addTrip: "List trip",
     removeTrip: "Remove",
     tripLine: (from: string, to: string, day: string, kg: string) => `${from} → ${to} · ${day} · ${kg} free`,
