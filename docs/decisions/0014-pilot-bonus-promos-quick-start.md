@@ -27,3 +27,7 @@ M-Pesa went live on 2026-12-05 (first payment, KSh 10, receipt UL52P56FPX). Jame
 - Free wallet money is limited by the one-code-per-person rule, the use limits James sets and the top-up needed to unlock the bonus. Several accounts per person remain possible; the abuse checks and audit log are the backstop.
 - Tests start with the pilot extras off (`freshDb()`), so the full rules stay covered; `freshDb({ pilot: true })` tests the pilot.
 - Before a wider launch: switch quick start off, review the bonus, and have an advocate confirm the wallet and promotions against CBK e-money and consumer rules.
+
+## Update, 2026-12-05: first top-up match replaces the flat KSh 20
+
+James replaced the KSh 20 welcome bonus with a match on the first top-up: the first top-up is doubled, up to KSh 100 extra (KSh 10 gets 10, KSh 50 gets 50, KSh 200 gets 100). Later top-ups get nothing extra. A provider who tops up KSh 50 has KSh 100 to cover fees in their first weeks. Migration `20261205000800_first_topup_match.sql` keeps the same tables and settings: `signup_bonus_minor` is now the most the match adds (KSh 100) and `bonus_unlock_topup_minor` the smallest first top-up that counts (KSh 10). People who had a locked KSh 20 move to the match; people who already received KSh 20 are unchanged.

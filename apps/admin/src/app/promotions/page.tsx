@@ -62,9 +62,9 @@ export default function Promotions() {
   const saveBonus = () => {
     const bonus = toMinor(bonusForm.bonus);
     const unlock = toMinor(bonusForm.unlock);
-    if (bonus === null || unlock === null) return setError("Enter whole shillings for the bonus and the top-up that unlocks it.");
+    if (bonus === null || unlock === null) return setError("Enter whole shillings for the limit and the smallest top-up that counts.");
     void run("bonus", () => supabase!.rpc("set_launch_settings", { p_pilot_quick_start: null, p_signup_bonus_minor: bonus, p_bonus_unlock_topup_minor: unlock }),
-      bonus === 0 ? "Welcome bonus switched off for new sign-ups." : `New sign-ups get ${ksh(bonus)} after a top-up of ${ksh(unlock)} or more.`);
+      bonus === 0 ? "First top-up bonus switched off for new sign-ups." : `New sign-ups get their first top-up doubled, up to ${ksh(bonus)} extra (from a top-up of ${ksh(unlock)}).`);
   };
 
   const setQuickStart = (on: boolean) =>
@@ -93,7 +93,7 @@ export default function Promotions() {
   return (
     <>
       <PageHead title="Pilot & promotions"
-        intro="Quick start for drivers, the welcome bonus, and promo codes that add money to a person's wallet. Wallet money pays Sojona fees only and can't be withdrawn." />
+        intro="Quick start for drivers, the first top-up bonus, and promo codes that add money to a person's wallet. Wallet money pays Sojona fees only and can't be withdrawn." />
       {error ? <p className="error">{error}</p> : null}
       {done ? <p className="success">{done}</p> : null}
 
@@ -119,19 +119,20 @@ export default function Promotions() {
             ) : null}
           </section>
 
-          <section className="card" aria-label="Welcome bonus">
-            <strong>Welcome bonus</strong>
+          <section className="card" aria-label="First top-up bonus">
+            <strong>First top-up bonus</strong>
             <p className="muted small" style={{ marginTop: 8 }}>
-              Every new account is promised this amount. It is added to their wallet after their first top-up of at least the unlock
-              amount. Changing it affects new sign-ups only. Set the bonus to 0 to stop it.
+              A person&apos;s first top-up is doubled, up to the limit below. With a KSh 100 limit: top up KSh 10, get KSh 10 extra; top up
+              KSh 50, get KSh 50 extra; top up KSh 200, get KSh 100 extra. Later top-ups get nothing extra. A new limit applies to people
+              who join after you change it. Set the limit to 0 to stop the bonus.
             </p>
             <div className="row" style={{ marginTop: 12 }}>
-              <label className="small">Bonus (KSh){" "}
-                <input aria-label="Bonus in shillings" value={bonusForm.bonus} disabled={!isOwner} inputMode="numeric" style={{ width: 90 }}
+              <label className="small">Most it adds (KSh){" "}
+                <input aria-label="Most the bonus adds, in shillings" value={bonusForm.bonus} disabled={!isOwner} inputMode="numeric" style={{ width: 90 }}
                   onChange={(e) => setBonusForm((f) => ({ ...f, bonus: e.target.value }))} />
               </label>
-              <label className="small">Unlocked by a top-up of (KSh){" "}
-                <input aria-label="Top-up that unlocks the bonus, in shillings" value={bonusForm.unlock} disabled={!isOwner} inputMode="numeric"
+              <label className="small">Smallest first top-up that counts (KSh){" "}
+                <input aria-label="Smallest first top-up that is matched, in shillings" value={bonusForm.unlock} disabled={!isOwner} inputMode="numeric"
                   style={{ width: 90 }} onChange={(e) => setBonusForm((f) => ({ ...f, unlock: e.target.value }))} />
               </label>
               {isOwner ? <button className="btn" disabled={busy !== null} onClick={saveBonus}>{busy === "bonus" ? "Saving…" : "Save"}</button> : null}
