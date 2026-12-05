@@ -25,6 +25,29 @@ export const ACCEPTED_MIME_TYPES = ["image/jpeg", "image/png", "image/heic", "ap
 
 /** Largest file the bucket accepts: 10 MB. */
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+/** Anything smaller than this is not a real photo or document: the file didn't come through. */
+export const MIN_FILE_BYTES = 2 * 1024;
+
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/**
+ * Base64 text (as the camera returns it) to raw bytes. Reading a camera photo with fetch(file://...)
+ * can give an almost empty body on phones, which uploaded 14-byte "photos" reviewers couldn't open.
+ */
+export function base64ToBytes(text: string): Uint8Array {
+  const clean = text.replace(/^data:[^,]*,/, "").replace(/[^A-Za-z0-9+/]/g, "");
+  const out = new Uint8Array(Math.floor((clean.length * 3) / 4));
+  let n = 0;
+  for (let i = 0; i < clean.length; i += 4) {
+    const a = B64.indexOf(clean[i]), b = B64.indexOf(clean[i + 1]);
+    const c = i + 2 < clean.length ? B64.indexOf(clean[i + 2]) : -1;
+    const d = i + 3 < clean.length ? B64.indexOf(clean[i + 3]) : -1;
+    out[n++] = (a << 2) | (b >> 4);
+    if (c >= 0) out[n++] = ((b & 15) << 4) | (c >> 2);
+    if (d >= 0) out[n++] = ((c & 3) << 6) | d;
+  }
+  return out.slice(0, n);
+}
 
 /** Normalises a picker's MIME type to one the bucket accepts, or null if it is not allowed. */
 export function acceptedMime(mime: string | null | undefined, fileName?: string | null): string | null {

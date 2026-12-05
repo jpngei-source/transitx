@@ -287,6 +287,7 @@ export const sw: Strings = {
     expiryHelp: "Kama ilivyoandikwa kwenye hati, kwa mfano 31/12/2027.",
     invalidExpiry: "Weka kwanza tarehe ya kuisha, kwa mfano 31/12/2027. Lazima iwe tarehe ijayo.",
     fileTooLarge: "Faili hii ni kubwa kuliko MB 10. Chagua faili ndogo au upige picha.",
+    fileEmpty: "Picha haikufika vizuri. Tafadhali ipige tena.",
     fileType: "Tumia picha (JPG, PNG au HEIC) au PDF.",
     cameraDenied: "Ruhusu kamera katika mipangilio ya simu yako ili upige picha.",
     submit: "Wasilisha ikaguliwe",
