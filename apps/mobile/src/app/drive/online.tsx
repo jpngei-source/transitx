@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { Button, Card, ChipGroup, EmptyState, Loading, Notice, Screen, SectionTitle } from "../../components/ui";
@@ -8,7 +8,8 @@ import { useI18n } from "../../i18n";
 import type { VehicleClass } from "../../i18n/en";
 import { supabase, uniqueTopic } from "../../lib/supabase";
 import { usePlaces } from "../../lib/places";
-import { currentPosition, watchPosition } from "../../lib/location";
+import { currentPosition } from "../../lib/location";
+import { usePresence } from "../../lib/presence";
 import { displayPlate, formatDistance, formatKenyaDateTime, formatMoney, type Place } from "../../lib/rides";
 import { minutes } from "../../lib/ondemand";
 import { CLASS_ART, VehicleArt } from "../../components/VehicleArt";
@@ -46,13 +47,12 @@ export default function DriveOnline() {
   const [quoteRequests, setQuoteRequests] = useState<OpenQuoteRequest[]>([]);
   const [vehicle, setVehicle] = useState<string | null>(null);
   const [area, setArea] = useState<Place | null>(null);
-  const [gps, setGps] = useState(false);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [locationOff, setLocationOff] = useState(false);
   const [feeIssue, setFeeIssue] = useState<{ ride: string; problem: Exclude<FeeProblem, null> } | null>(null);
-  const stopWatch = useRef<(() => void) | null>(null);
+  const presence = usePresence();
 
   const load = useCallback(async () => {
     if (!supabase || !session) return;
@@ -94,15 +94,8 @@ export default function DriveOnline() {
     return () => { clearInterval(poll); void client.removeChannel(channel); };
   }, [online, session, load]);
 
-  // Keep the driver's position fresh while they're online on GPS, so the nearest drivers get the request
-  // and passengers see on the live map where the driver really is and which way they are going.
-  useEffect(() => {
-    if (!online || !gps) return;
-    let cancelled = false;
-    void watchPosition((p) => { void supabase!.rpc("update_driver_location", { p_lat: p.lat, p_lng: p.lng, p_location_name: null }); }, 10_000, 15)
-      .then((stop) => { if (cancelled) stop(); else stopWatch.current = stop; });
-    return () => { cancelled = true; stopWatch.current?.(); stopWatch.current = null; };
-  }, [online, gps]);
+  // Checking in and following the rider's GPS position happen app-wide (lib/presence), so a rider who
+  // opens another screen stays reachable; this screen only tells it when the status changes.
 
   if (!session) return <Screen><Notice>{t.common.signInRequired}</Notice></Screen>;
   if (failed) {
@@ -121,7 +114,7 @@ export default function DriveOnline() {
     const { error } = await fn();
     setBusy(null);
     if (error) setFailure(error.message || t.common.error);
-    await load();
+    await Promise.all([load(), presence.refresh()]);
     return !error;
   };
 
@@ -140,7 +133,6 @@ export default function DriveOnline() {
     const p = area ? { lat: area.lat, lng: area.lng, name: area.name, gps: false } : await position();
     setBusy(null);
     if (!p) return setFailure(t.ondemand.locationNeeded);
-    setGps(p.gps);
     await act("online", () => supabase!.rpc("go_online", { p_vehicle: vehicle, p_lat: p.lat, p_lng: p.lng, p_location_name: p.name }));
   };
 
@@ -149,7 +141,6 @@ export default function DriveOnline() {
     const p = await position();
     setBusy(null);
     if (!p) return setFailure(t.ondemand.locationNeeded);
-    setGps(p.gps);
     await act("location", () => supabase!.rpc("update_driver_location", { p_lat: p.lat, p_lng: p.lng, p_location_name: p.name }));
   };
 

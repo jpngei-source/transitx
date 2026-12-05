@@ -1,7 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Screen, Segmented, TrustBadgeChip } from "../../components/ui";
+import { useState } from "react";
+import { Button, Card, Screen, Segmented, TrustBadgeChip } from "../../components/ui";
+import { usePresence } from "../../lib/presence";
 import { VehicleArt } from "../../components/VehicleArt";
 import type { ArtKind } from "../../components/art";
 import { DriveHome } from "../../components/DriveHome";
@@ -12,7 +14,12 @@ import { radius, shadow, space, tints, type, useColors, useIsDark } from "../../
 
 export default function Home() {
   const { t } = useI18n();
+  const c = useColors();
   const { profile, badge, mode, setMode } = useAuth();
+  const presence = usePresence();
+  // Switching to Travel while online as a rider: ask once whether to go offline too.
+  const [askOffline, setAskOffline] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const name = profile && profile.display_name !== PLACEHOLDER_NAME ? profile.display_name.split(" ")[0] : undefined;
 
   return (
@@ -27,13 +34,25 @@ export default function Home() {
         <Segmented<AppMode>
           label={t.account.mode}
           value={mode}
-          onChange={(m) => void setMode(m)}
+          onChange={(m) => {
+            setAskOffline(m === "travel" && presence.online);
+            void setMode(m);
+          }}
           options={[
             { value: "travel", label: t.modes.travel },
             { value: "provide", label: t.modes.provide },
           ]}
         />
       </View>
+      {askOffline && presence.online && mode === "travel" ? (
+        <Card style={{ marginBottom: space.lg, borderColor: c.success }}>
+          <Text style={[type.subheading, { color: c.text }]}>{t.presence.switchedTitle}</Text>
+          <Text style={[type.small, { color: c.textSoft, marginTop: space.xs, marginBottom: space.md }]}>{t.presence.switchedBody}</Text>
+          <Button label={t.presence.goOffline} loading={leaving}
+            onPress={async () => { setLeaving(true); await presence.goOffline(); setLeaving(false); setAskOffline(false); }} />
+          <Button variant="quiet" label={t.presence.stayOnline} onPress={() => setAskOffline(false)} />
+        </Card>
+      ) : null}
       {mode === "travel" ? <TravelHome /> : <DriveHome />}
     </Screen>
   );

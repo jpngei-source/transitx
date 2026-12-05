@@ -549,7 +549,7 @@ export const sw: Strings = {
     goOffline: "Toka mtandaoni",
     onlineNow: "Uko mtandaoni",
     offlineNow: "Hauko mtandaoni",
-    onlineUntil: (time: string) => `Mtandaoni hadi ${time}. Acha skrini hii wazi ili uone maombi yanapoingia.`,
+    onlineUntil: (time: string) => `Mtandaoni hadi ${time}. Acha Sojona wazi ili upate maombi. Programu ikifungwa kwa dakika 5 hutapata maombi hadi uifungue tena.`,
     vehicle: "Gari",
     noVehicle: "Ongeza gari kwanza.",
     waitingAt: "Unasubiri wapi?",
@@ -916,6 +916,14 @@ export const sw: Strings = {
     removeTrip: "Ondoa",
     tripLine: (from: string, to: string, day: string, kg: string) => `${from} → ${to} · ${day} · ${kg} wazi`,
     tripInvalid: "Chagua sehemu zote mbili, gari na nafasi uliyo nayo, hadi uwezo wake.",
+  },
+  presence: {
+    bar: "Uko mtandaoni kwa maombi ya safari",
+    goOffline: "Toka mtandaoni",
+    switchedTitle: "Bado uko mtandaoni kama dereva",
+    switchedBody: "Abiria bado wanaweza kukutumia maombi. Utoke mtandaoni ukiwa safarini?",
+    stayOnline: "Baki mtandaoni",
+    bookingTakesOffline: "Uko mtandaoni kama dereva. Ukiagiza safari hii utatolewa mtandaoni kwanza, ili abiria wasikutumie maombi ukiwa safarini.",
   },
   nav: {
     toPickup: (place: string) => `Elekea mahali pa kuchukua: ${place}`,

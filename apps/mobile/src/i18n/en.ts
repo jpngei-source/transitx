@@ -570,7 +570,7 @@ export const en = {
     goOffline: "Go offline",
     onlineNow: "You're online",
     offlineNow: "You're offline",
-    onlineUntil: (time: string) => `Online until ${time}. Keep this screen open to see requests as they come in.`,
+    onlineUntil: (time: string) => `Online until ${time}. Keep Sojona open to get requests. If the app is closed for 5 minutes you stop getting them until you open it again.`,
     vehicle: "Vehicle",
     noVehicle: "Add a vehicle first.",
     waitingAt: "Where are you waiting?",
@@ -939,6 +939,14 @@ export const en = {
     removeTrip: "Remove",
     tripLine: (from: string, to: string, day: string, kg: string) => `${from} → ${to} · ${day} · ${kg} free`,
     tripInvalid: "Choose both places, a vehicle and the space you have, up to its capacity.",
+  },
+  presence: {
+    bar: "You're online for ride requests",
+    goOffline: "Go offline",
+    switchedTitle: "You're still online as a rider",
+    switchedBody: "Passengers can still send you ride requests. Go offline while you travel?",
+    stayOnline: "Stay online",
+    bookingTakesOffline: "You're online as a rider. Booking this takes you offline first, so passengers don't send you requests while you travel.",
   },
   nav: {
     toPickup: (place: string) => `Navigate to pickup: ${place}`,

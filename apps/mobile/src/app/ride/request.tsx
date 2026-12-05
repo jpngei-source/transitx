@@ -13,6 +13,7 @@ import { currentPosition } from "../../lib/location";
 import { formatMoney, newRequestKey, placeFromParam, placeParam, upcomingDays, type Place } from "../../lib/rides";
 import { minutes, type Quote } from "../../lib/ondemand";
 import { useWallet } from "../../lib/wallet";
+import { usePresence } from "../../lib/presence";
 import { CLASS_ART, VehicleArt } from "../../components/VehicleArt";
 import type { ArtKind } from "../../components/art";
 import { radius, space, type, useColors } from "../../theme/tokens";
@@ -32,6 +33,7 @@ export default function RequestRide() {
   const { t } = useI18n();
   const o = t.ondemand;
   const { session } = useAuth();
+  const presence = usePresence();
   const { wallet } = useWallet(session?.user.id ?? null);
   const params = useLocalSearchParams<{ from?: string; to?: string; class?: VehicleClass }>();
   const { places } = usePlaces();
@@ -119,6 +121,7 @@ export default function RequestRide() {
       ? await supabase!.rpc("request_ride", { ...common, p_idempotency_key: requestKey })
       : await supabase!.rpc("request_quotes", { ...common, p_idempotency_key: `${requestKey}-q` });
     setBusy(false);
+    if (presence.online) void presence.refresh();
     if (error) return setFailure(error.message || t.common.error);
     router.replace({ pathname: how === "quick" ? "/ride/[id]" : "/quotes/[id]", params: { id: data as string } });
   };
@@ -208,6 +211,7 @@ export default function RequestRide() {
               <Button variant="secondary" label={t.wallet.openWallet} onPress={() => router.push("/wallet")} />
             </View>
           ) : null}
+          {presence.online ? <Notice>{t.presence.bookingTakesOffline}</Notice> : null}
           {failure ? <Notice tone="danger">{failure}</Notice> : null}
           {failure && isRestricted(failure) ? <Button variant="quiet" label={t.standing.seeStanding} onPress={() => router.push("/standing")} /> : null}
           <Button loading={busy} onPress={() => void book()}
