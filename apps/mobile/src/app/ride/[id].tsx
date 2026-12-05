@@ -13,6 +13,9 @@ import { space, type, useColors } from "../../theme/tokens";
 import { CLASS_ART, VehicleArt } from "../../components/VehicleArt";
 import { LiveMap } from "../../components/LiveMap";
 import { useDriversNear } from "../../lib/useDriversNear";
+import { watchPosition, type Point } from "../../lib/location";
+import { distanceM } from "../../lib/rides";
+import { openDirections } from "../../lib/navigation";
 
 type Ride = {
   ride_id: string; status: RideStatus; my_role: "passenger" | "driver"; vehicle_class: VehicleClass;
@@ -23,7 +26,6 @@ type Ride = {
   driver_lat: number | null; driver_lng: number | null; driver_distance_m: number | null; pickup_lat: number; pickup_lng: number; dropoff_lat: number; dropoff_lng: number;
 };
 
-const mapsUrl = (lat: number, lng: number) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 function confirm(title: string, body: string, ok: string, keep: string, run: () => void) {
@@ -47,6 +49,7 @@ export default function LiveRide() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
+  const [me, setMe] = useState<Point | null>(null);
 
   const load = useCallback(async () => {
     if (!supabase || !session || !id) return;
@@ -77,6 +80,22 @@ export default function LiveRide() {
       void client.removeChannel(channel);
     };
   }, [id, active, load]);
+
+  // While the ride is on: the driver's phone keeps their position fresh for the passenger, and during the
+  // trip the passenger's own phone shows where they are against the drop-off.
+  const role = ride?.my_role;
+  const status = ride?.status;
+  const tracking = role === "driver" ? active && status !== "searching" : status === "in_progress";
+  useEffect(() => {
+    if (!tracking || !supabase) return;
+    let cancelled = false;
+    let stop: (() => void) | null = null;
+    void watchPosition((p) => {
+      setMe(p);
+      if (role === "driver") void supabase!.rpc("update_driver_location", { p_lat: p.lat, p_lng: p.lng, p_location_name: null });
+    }, 10_000, 20).then((s) => { if (cancelled) s(); else stop = s; });
+    return () => { cancelled = true; stop?.(); };
+  }, [tracking, role]);
 
   if (!session) return <Screen><Notice>{t.common.signInRequired}</Notice></Screen>;
   if (failed && !ride) {
@@ -177,6 +196,19 @@ export default function LiveRide() {
         </View>
       ) : null}
 
+      {!isDriver && ride.status === "in_progress" ? (
+        <View style={{ marginTop: space.md }}>
+          <LiveMap center={me ?? { lat: ride.pickup_lat, lng: ride.pickup_lng }} pickup={{ lat: ride.pickup_lat, lng: ride.pickup_lng }}
+            dropoff={{ lat: ride.dropoff_lat, lng: ride.dropoff_lng }} showSummary={false} />
+          <Text style={[type.subheading, { color: c.text, marginTop: -space.sm }]}>
+            {me ? t.ondemand.inTrip.toGo(formatDistance(distanceM(me, { lat: ride.dropoff_lat, lng: ride.dropoff_lng })), ride.dropoff_name)
+              : t.ondemand.inTrip.onTheWay(ride.dropoff_name)}
+          </Text>
+          <Text style={[type.small, { color: c.textMuted, marginTop: space.xs, marginBottom: space.sm }]}>{t.ondemand.inTrip.hint}</Text>
+          <Button variant="secondary" label={t.ondemand.inTrip.follow} onPress={() => openDirections(ride.dropoff_lat, ride.dropoff_lng)} />
+        </View>
+      ) : null}
+
       {showPerson ? (
         <Card style={{ marginTop: space.md }}>
           <Text style={[type.caption, { color: c.textMuted }]}>{isDriver ? t.ondemand.passengerLabel : t.ondemand.driverLabel}</Text>
@@ -217,14 +249,14 @@ export default function LiveRide() {
       <View style={{ gap: space.sm, marginTop: space.lg }}>
         {isDriver && ride.status === "accepted" ? (
           <>
-            <Button variant="secondary" label={t.ondemand.directions} onPress={() => void Linking.openURL(mapsUrl(ride.pickup_lat, ride.pickup_lng))} />
+            <Button variant="secondary" label={t.ondemand.directions} onPress={() => openDirections(ride.pickup_lat, ride.pickup_lng)} />
             <Button label={t.ondemand.markArrived} loading={busy} onPress={() => advance("arrived")} />
           </>
         ) : null}
         {isDriver && ride.status === "arrived" ? <Button label={t.ondemand.startRide} loading={busy} onPress={() => advance("in_progress")} /> : null}
         {isDriver && ride.status === "in_progress" ? (
           <>
-            <Button variant="secondary" label={t.ondemand.directionsDrop} onPress={() => void Linking.openURL(mapsUrl(ride.dropoff_lat, ride.dropoff_lng))} />
+            <Button variant="secondary" label={t.ondemand.directionsDrop} onPress={() => openDirections(ride.dropoff_lat, ride.dropoff_lng)} />
             <Text style={[type.small, { color: c.textSoft }]}>{t.ondemand.collect(fare)}</Text>
             <Button label={t.ondemand.completeRide} loading={busy} onPress={() => advance("completed")} />
           </>

@@ -10,6 +10,7 @@ import { displayPlate, formatKenyaDateTime, formatMoney } from "../../../lib/rid
 import { displayKenyanPhone } from "../../../lib/phone";
 import { feeProblem, useWallet, type FeeProblem } from "../../../lib/wallet";
 import { priceToMinor } from "../../../lib/quotes";
+import { openDirections, openTripDirections } from "../../../lib/navigation";
 import { radius, space, type, useColors } from "../../../theme/tokens";
 
 type JourneyStatus = keyof Strings["drive"]["statuses"];
@@ -21,7 +22,7 @@ type Details = {
 };
 type Passenger = {
   booking_id: string; status: BookingStatus; passenger_name: string; passenger_phone: string | null; seats: number;
-  pickup_name: string; pickup_eta: string; dropoff_name: string; dropoff_eta: string; message: string | null;
+  pickup_name: string; pickup_lat: number; pickup_lng: number; pickup_eta: string; dropoff_name: string; dropoff_eta: string; message: string | null;
   total_minor: number; currency: string; respond_by: string;
 };
 
@@ -246,6 +247,9 @@ export default function DriverJourney() {
           {confirmed.map((p) => (
             <PassengerCard key={p.booking_id} p={p}>
               <View style={{ gap: space.sm }}>
+                <Button label={t.nav.toPickup(p.pickup_name)} onPress={() => openDirections(p.pickup_lat, p.pickup_lng)} />
+                <Button variant="quiet" label={t.nav.toDropoff(p.dropoff_name)}
+                  onPress={() => void openTripDirections("booking", p.booking_id, "dropoff").then((e) => { if (e) setFailure(e); })} />
                 <Button variant="secondary" label={t.chat.message} onPress={() => router.push({ pathname: "/chat/[booking]", params: { booking: p.booking_id } })} />
                 {p.passenger_phone ? (
                   <Button variant="quiet" label={`${t.drive.call} ${displayKenyanPhone(`+${p.passenger_phone}`)}`} onPress={() => void Linking.openURL(`tel:+${p.passenger_phone}`)} />
