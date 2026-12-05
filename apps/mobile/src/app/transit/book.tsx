@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { Button, Card, ChipGroup, Notice, Screen } from "../../components/ui";
+import { NumberStepper } from "../../components/NumberStepper";
+import { Button, Card, Notice, Screen } from "../../components/ui";
 import { useAuth } from "../../auth/AuthProvider";
 import { useI18n } from "../../i18n";
 import { supabase } from "../../lib/supabase";
@@ -15,11 +16,11 @@ export default function BookTransit() {
   const c = useColors();
   const { t, language } = useI18n();
   const { session } = useAuth();
-  const params = useLocalSearchParams<{ departure: string; from: string; to: string; data: string }>();
+  const params = useLocalSearchParams<{ departure: string; from: string; to: string; seats?: string; data: string }>();
   const d = useMemo(() => {
     try { return JSON.parse(params.data ?? "") as Departure; } catch { return null; }
   }, [params.data]);
-  const [seats, setSeats] = useState(1);
+  const [seats, setSeats] = useState(() => Math.max(1, Math.min(4, Number(params.seats) || 1)));
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [problem, setProblem] = useState<FeeProblem>(null);
@@ -64,8 +65,8 @@ export default function BookTransit() {
       </Card>
 
       <View style={{ height: space.lg }} />
-      <ChipGroup<number> label={s.seats} value={seats} onChange={setSeats}
-        options={Array.from({ length: Math.min(4, d.seats_left) }, (_, i) => ({ value: i + 1, label: String(i + 1) }))} />
+      <NumberStepper label={s.seats} value={Math.min(seats, Math.max(1, Math.min(4, d.seats_left)))} onChange={setSeats} min={1}
+        max={Math.max(1, Math.min(4, d.seats_left))} decreaseLabel={t.travel.fewerSeats} increaseLabel={t.travel.moreSeats} />
 
       <Card>
         <Text style={[type.small, { color: c.textSoft, fontWeight: "600" }]}>{s.fare}</Text>
