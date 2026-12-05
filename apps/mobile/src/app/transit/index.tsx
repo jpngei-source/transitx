@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Button, Card, ChipGroup, EmptyState, Loading, Notice, Screen, SectionTitle } from "../../components/ui";
 import { PlacePicker } from "../../components/PlacePicker";
@@ -8,7 +8,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { useI18n } from "../../i18n";
 import { supabase } from "../../lib/supabase";
 import { usePlaces } from "../../lib/places";
-import { dayLabel, formatKenyaDateTime, formatMoney, upcomingDays, type Place } from "../../lib/rides";
+import { dayLabel, formatKenyaDateTime, formatMoney, placeFromParam, upcomingDays, type Place } from "../../lib/rides";
 import { kenyaTime, walkText, type Departure, type MyTicket } from "../../lib/transit";
 import { space, type, useColors } from "../../theme/tokens";
 
@@ -26,6 +26,15 @@ export default function Transit() {
   const [tickets, setTickets] = useState<MyTicket[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  // Arriving from "Where to?" with both places chosen: fill them in and search straight away.
+  const params = useLocalSearchParams<{ from?: string; to?: string }>();
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (prefilled.current || !places || !params.from || !params.to) return;
+    prefilled.current = true;
+    setFrom(placeFromParam(params.from, places));
+    setTo(placeFromParam(params.to, places));
+  }, [places, params.from, params.to]);
 
   const loadTickets = useCallback(async () => {
     if (!supabase || !session) return;
@@ -45,6 +54,13 @@ export default function Transit() {
     if (error) return setFailure(t.common.error);
     setResults((data as Departure[]).map((d) => ({ ...d, fare_minor: Number(d.fare_minor), fee_minor: Number(d.fee_minor) })));
   }, [from, to, day, t]);
+
+  const autoSearched = useRef(false);
+  useEffect(() => {
+    if (autoSearched.current || !prefilled.current || !from || !to) return;
+    autoSearched.current = true;
+    void search();
+  }, [from, to, search]);
 
   if (!session) {
     return (

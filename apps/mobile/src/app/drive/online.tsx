@@ -94,11 +94,12 @@ export default function DriveOnline() {
     return () => { clearInterval(poll); void client.removeChannel(channel); };
   }, [online, session, load]);
 
-  // Keep the driver's position fresh while they're online on GPS, so the nearest drivers get the request.
+  // Keep the driver's position fresh while they're online on GPS, so the nearest drivers get the request
+  // and passengers see on the live map where the driver really is and which way they are going.
   useEffect(() => {
     if (!online || !gps) return;
     let cancelled = false;
-    void watchPosition((p) => { void supabase!.rpc("update_driver_location", { p_lat: p.lat, p_lng: p.lng, p_location_name: null }); }, 30_000)
+    void watchPosition((p) => { void supabase!.rpc("update_driver_location", { p_lat: p.lat, p_lng: p.lng, p_location_name: null }); }, 10_000, 15)
       .then((stop) => { if (cancelled) stop(); else stopWatch.current = stop; });
     return () => { cancelled = true; stopWatch.current?.(); stopWatch.current = null; };
   }, [online, gps]);

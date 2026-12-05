@@ -8,7 +8,7 @@ import type { Strings } from "../../../i18n/en";
 import { supabase } from "../../../lib/supabase";
 import { usePlaces } from "../../../lib/places";
 import { displayKenyanPhone } from "../../../lib/phone";
-import { displayPlate, formatKenyaDateTime, formatMoney, newRequestKey } from "../../../lib/rides";
+import { displayPlate, formatKenyaDateTime, formatMoney, newRequestKey, placeFromParam } from "../../../lib/rides";
 import { feeProblem, useWallet, type FeeProblem } from "../../../lib/wallet";
 import { priceToMinor } from "../../../lib/quotes";
 import { space, type, useColors } from "../../../theme/tokens";
@@ -83,8 +83,8 @@ export default function Ride() {
   }
   if (!ride || !places) return <Loading />;
 
-  const from = places.find((p) => p.id === params.from);
-  const to = places.find((p) => p.id === params.to);
+  const from = placeFromParam(params.from, places);
+  const to = placeFromParam(params.to, places);
   const live = ride.my_booking_status === "requested" || ride.my_booking_status === "confirmed";
   const chosen = Math.min(seats, Math.max(1, ride.seats_left));
   const canRequest = !live && ride.status === "scheduled" && from && to && ride.seats_left > 0;

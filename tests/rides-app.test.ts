@@ -117,3 +117,21 @@ test("place suggestions keep the main towns first and add server matches without
   assert.deepEqual(mergePlaces(local, remote, 8).map((x) => x.id), ["a", "y", "z"]);
   assert.deepEqual(mergePlaces(local, remote, 2).map((x) => x.id), ["a", "y"]);
 });
+
+test("a whole place travels between screens, so small towns found by search are not lost", async () => {
+  const { placeParam, placeFromParam } = await import("../apps/mobile/src/lib/rides.ts");
+  const eldama = { id: "g-180", name: "Eldama Ravine", region: "Baringo", kind: "town" as const, lat: 0.0517, lng: 35.7262 };
+  assert.deepEqual(placeFromParam(placeParam(eldama), []), eldama);
+  const nairobi = { id: "nbi", name: "Nairobi", region: "Nairobi", kind: "town" as const, lat: -1.28, lng: 36.82 };
+  assert.deepEqual(placeFromParam("nbi", [nairobi]), nairobi, "older links that pass only an id still work");
+  assert.equal(placeFromParam("{not json", [nairobi]), null);
+  assert.equal(placeFromParam('{"id":"x","name":"X"}', []), null, "no coordinates, no place");
+  assert.equal(placeFromParam(undefined, [nairobi]), null);
+});
+
+test("headings read as compass points, and the map summary counts free, moving and busy drivers", async () => {
+  const { compass, summariseDrivers } = await import("../apps/mobile/src/lib/ondemand.ts");
+  assert.deepEqual([0, 44, 46, 90, 180, 270, 337, 359, -45].map(compass), ["n", "ne", "ne", "e", "s", "w", "nw", "n", "nw"]);
+  const d = (moving: boolean, busy: boolean) => ({ vehicle_class: "motorbike" as const, lat: 0, lng: 0, heading_deg: 0, speed_kmh: 0, moving, busy, seen_s: 5, distance_m: 100 });
+  assert.deepEqual(summariseDrivers([d(true, false), d(false, false), d(true, true)]), { total: 3, free: 2, moving: 2, busy: 1 });
+});

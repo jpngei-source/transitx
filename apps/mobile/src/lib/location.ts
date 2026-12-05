@@ -18,12 +18,12 @@ export async function currentPosition(): Promise<Point | null> {
 }
 
 /** Calls back with the position every so often while a screen is open; returns a stop function. */
-export async function watchPosition(onMove: (p: Point) => void, everyMs = 20_000): Promise<() => void> {
+export async function watchPosition(onMove: (p: Point) => void, everyMs = 20_000, everyMetres = 50): Promise<() => void> {
   try {
     const { status } = await Location.getForegroundPermissionsAsync();
     if (status !== "granted") return () => undefined;
     const sub = await Location.watchPositionAsync(
-      { accuracy: Location.Accuracy.Balanced, timeInterval: everyMs, distanceInterval: 50 },
+      { accuracy: Location.Accuracy.Balanced, timeInterval: everyMs, distanceInterval: everyMetres },
       (p) => onMove({ lat: p.coords.latitude, lng: p.coords.longitude }),
     );
     return () => sub.remove();

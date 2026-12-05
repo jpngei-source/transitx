@@ -11,6 +11,8 @@ import { displayPlate, formatDistance, formatMoney } from "../../lib/rides";
 import { ACTIVE_RIDE, etaMinutes, minutes, secondsLeft, type RideStatus } from "../../lib/ondemand";
 import { space, type, useColors } from "../../theme/tokens";
 import { CLASS_ART, VehicleArt } from "../../components/VehicleArt";
+import { LiveMap } from "../../components/LiveMap";
+import { useDriversNear } from "../../lib/useDriversNear";
 
 type Ride = {
   ride_id: string; status: RideStatus; my_role: "passenger" | "driver"; vehicle_class: VehicleClass;
@@ -18,7 +20,7 @@ type Ride = {
   fare_minor: number; currency: string; night: boolean; requested_at: string; search_expires_at: string;
   passenger_name: string; passenger_phone: string | null; driver_id: string | null; driver_name: string | null;
   driver_badge: TrustBadge | null; driver_phone: string | null; vehicle: string | null; plate: string | null;
-  driver_distance_m: number | null; pickup_lat: number; pickup_lng: number; dropoff_lat: number; dropoff_lng: number;
+  driver_lat: number | null; driver_lng: number | null; driver_distance_m: number | null; pickup_lat: number; pickup_lng: number; dropoff_lat: number; dropoff_lng: number;
 };
 
 const mapsUrl = (lat: number, lng: number) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
@@ -162,6 +164,19 @@ export default function LiveRide() {
         ) : null}
       </Card>
 
+      {ride.status === "searching" && !isDriver ? (
+        <View style={{ marginTop: space.md }}>
+          <SearchMap pickup={{ lat: ride.pickup_lat, lng: ride.pickup_lng }} vehicleClass={ride.vehicle_class} />
+        </View>
+      ) : null}
+      {!isDriver && (ride.status === "accepted" || ride.status === "arrived") && ride.driver_lat !== null && ride.driver_lng !== null ? (
+        <View style={{ marginTop: space.md }}>
+          <LiveMap center={{ lat: ride.pickup_lat, lng: ride.pickup_lng }} pickup={{ lat: ride.pickup_lat, lng: ride.pickup_lng }}
+            myDriver={{ lat: ride.driver_lat, lng: ride.driver_lng, label: driverName || undefined }} showSummary={false} />
+          <Text style={[type.small, { color: c.textMuted, marginTop: -space.sm }]}>{t.ondemand.map.liveNote}</Text>
+        </View>
+      ) : null}
+
       {showPerson ? (
         <Card style={{ marginTop: space.md }}>
           <Text style={[type.caption, { color: c.textMuted }]}>{isDriver ? t.ondemand.passengerLabel : t.ondemand.driverLabel}</Text>
@@ -229,4 +244,10 @@ export default function LiveRide() {
       </View>
     </Screen>
   );
+}
+
+/** While the search runs, the passenger sees the drivers around their pickup on the map. */
+function SearchMap({ pickup, vehicleClass }: { pickup: { lat: number; lng: number }; vehicleClass: VehicleClass }) {
+  const drivers = useDriversNear(pickup, vehicleClass);
+  return <LiveMap center={pickup} pickup={pickup} drivers={drivers} />;
 }

@@ -3,6 +3,31 @@
 export type LatLng = { lat: number; lng: number };
 export type Place = { id: string; name: string; region: string; kind: "town" | "area" | "landmark" | "village"; lat: number; lng: number };
 
+/**
+ * A place carried from one screen to the next. The whole place travels, not just its id, because a
+ * small town found by searching is not in the phone's list of main towns.
+ */
+export function placeParam(p: Place): string {
+  return JSON.stringify({ id: p.id, name: p.name, region: p.region, kind: p.kind, lat: p.lat, lng: p.lng });
+}
+
+/** Reads a place passed by placeParam(), or (for older links) looks an id up in the phone's list. */
+export function placeFromParam(value: string | undefined, places: Place[] | null | undefined): Place | null {
+  if (!value) return null;
+  if (value.startsWith("{")) {
+    try {
+      const p = JSON.parse(value) as Partial<Place>;
+      if (typeof p.id === "string" && typeof p.name === "string" && Number.isFinite(p.lat) && Number.isFinite(p.lng)) {
+        return { id: p.id, name: p.name, region: p.region ?? "", kind: p.kind ?? "town", lat: p.lat!, lng: p.lng! };
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+  return places?.find((p) => p.id === value) ?? null;
+}
+
 /** Kenya keeps East Africa Time (UTC+3) all year, with no daylight saving. */
 export const EAT_OFFSET = "+03:00";
 const EAT_MS = 3 * 3_600_000;
