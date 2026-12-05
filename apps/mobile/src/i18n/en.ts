@@ -10,6 +10,7 @@ export type NoticeData = {
   cargo_request_id?: string; cargo_quote_id?: string; cargo_job_id?: string | null; owner_name?: string; provider_name?: string;
   weight_kg?: number; cargo_type?: CargoType; on_the_way?: boolean; on_road_now?: boolean;
   departure_id?: string; transit_booking_id?: string; route?: string; when?: string;
+  road_help_request_id?: string; category?: string; place?: string | null; distance_m?: number;
 };
 export type CargoType = "general" | "household" | "building_materials" | "farm_produce" | "livestock" | "fragile" | "perishable" | "machinery" | "other";
 /** The patterns the abuse checks look for (see the abuse checks migration). */
@@ -31,6 +32,10 @@ const when = (iso?: string) => {
   return `${days[d.getUTCDay()]} ${d.getUTCDate()} ${months[d.getUTCMonth()]}, ${hm}`;
 };
 const n = (count: number | undefined, word: string) => `${count ?? 1} ${word}${count === 1 || count === undefined ? "" : "s"}`;
+
+const enHelp: Record<string, string> = {
+  mechanic: "A mechanic", spare_parts: "Spare parts", towing: "Towing", tyre_repair: "Tyre repair", fuel: "Fuel", hospital: "A hospital", ambulance: "An ambulance",
+};
 
 const enRules: Record<AbuseRule, string> = {
   cancel_after_reveal: "Cancelling soon after a link-up, once the other person's number has been shared.",
@@ -203,6 +208,11 @@ export const en = {
       transit_booked: (d: NoticeData) => `${d.passenger_name} booked ${n(d.seats, "seat")} on ${d.route}: ${d.pickup} to ${d.dropoff}, ${when(d.when)}.`,
       transit_booking_cancelled: (d: NoticeData) => `${d.passenger_name} cancelled ${n(d.seats, "seat")} from ${d.pickup}, ${when(d.when)}. Your fee is back in your wallet.`,
       transit_cancelled: (d: NoticeData) => `Your ${d.route} trip from ${d.pickup}, ${when(d.when)}, was cancelled by the operator.${d.reason ? ` “${d.reason}”` : ""} Your Sojona fee is back in your wallet.`,
+      road_help_requested: (d: NoticeData) =>
+        `${d.name ?? "Someone"} needs ${(enHelp[d.category ?? ""] ?? "help").toLowerCase()}${d.distance_m != null ? `, about ${d.distance_m < 1000 ? `${d.distance_m} m` : `${(d.distance_m / 1000).toFixed(1)} km`} from you` : ""}${d.note ? `: “${d.note}”` : "."} Offer to help.`,
+      road_help_offered: (d: NoticeData) => `${d.provider_name} can help you. Open Road help to choose.`,
+      road_help_matched: (d: NoticeData) =>
+        `${d.name} chose you${d.place ? ` at ${d.place}` : ""}. Call them on ${d.phone ? `0${d.phone.slice(3)}` : "the number in Road help"}.`,
       sos_raised: (d: NoticeData) =>
         `SOS from ${d.name}${d.role ? `, ${d.role === "driver" ? "the driver" : "a passenger"}` : ""}${d.phone ? ` (0${d.phone.slice(3)})` : ""}. Call them now.`,
     },
@@ -986,6 +996,51 @@ export const en = {
     needName: "Enter the business name.",
     phoneInvalid: "Enter a Kenyan mobile number, such as 0712 345 678.",
     needSpot: "Choose where you usually are.",
+    ask: {
+      title: "Ask for help",
+      entryTitle: "Let help come to you",
+      entryHint: "Tell nearby businesses what happened. They offer to help and you choose one.",
+      entryButton: "Ask businesses near me",
+      intro: (fee: string | null) =>
+        `Tell nearby businesses what you need. They'll offer to help, and you choose one. ${fee ? `When you choose, you pay ${fee} and you both see each other's number. If you already paid for contacts today, it's free.` : "When you choose, you both see each other's number."}`,
+      what: "What do you need?",
+      usingLocation: "Using where you are now",
+      note: "What happened? (optional)",
+      notePlaceholder: "e.g. Engine won't start, I'm near the Shell station",
+      send: "Ask for help",
+      waitingTitle: (kind: string) => `Asking for: ${kind}`,
+      waitingHint: "Businesses nearby have been told. Offers appear here. Your request stays open for 3 hours.",
+      offers: (n: number) => (n === 1 ? "1 business can help" : `${n} businesses can help`),
+      noOffersYet: "Waiting for offers…",
+      noOffersHint: "This usually takes a few minutes. If it's urgent, call a business from the list or an emergency number.",
+      choose: (fee: string) => `Choose · ${fee}`,
+      chooseFree: "Choose",
+      chooseHint: "You pay only for the one you choose, and that opens every Road help contact for 24 hours too.",
+      chooseHintPaid: "Contacts are already open for you today, so choosing is free.",
+      cancel: "I don't need help any more",
+      orCall: "Call a business from the list instead",
+      matched: "You're connected",
+      matchedHint: "They have your number too. Agree on the price with them directly.",
+      askAgain: "Ask for something else",
+    },
+    requests: {
+      title: "People needing help",
+      entry: "See people needing help near you",
+      intro: "People near your listings who need the help you offer. Offer to help; if they choose you, you see their number.",
+      none: "Nobody needs help nearby right now",
+      noneHint: "New requests appear here and in your inbox.",
+      needs: (name: string, kind: string) => `${name} · ${kind}`,
+      forListing: (name: string) => `for ${name}`,
+      minutesAgo: (m: number) => (m <= 1 ? "just now" : `${m} min ago`),
+      hoursAgo: (h: number) => (h === 1 ? "1 hour ago" : `${h} hours ago`),
+      offer: (fee: string) => `Offer to help · ${fee} if chosen`,
+      offerFree: "Offer to help",
+      offerHint: (fee: string) => `Your listing isn't paid this month, so you pay ${fee} only if they choose you. Pay for the month and matches are free.`,
+      offerFreeHint: "Free with your paid listing.",
+      offered: "You offered to help. Waiting for them to choose.",
+      withdraw: "Take back my offer",
+      chosen: "They chose you. Call them now.",
+    },
   },
   transit: {
     title: "Bus & matatu",

@@ -27,3 +27,11 @@ James (2026-12-05) wants Sojona to help when something goes wrong on the road: f
 - Live position only updates while the business has the listings screen open. Background location for businesses is a possible later step.
 - "Once a day" means 24 hours from payment, not a calendar day, so someone stuck late at night isn't charged again at midnight.
 - No admin screen for listings yet; hiding is a database function for now.
+
+## Update, 2026-12-05: help requests that businesses can answer
+
+James added the other direction: a person in trouble can post "I need help" (kind, where, a short note) and businesses of that kind nearby find it and offer to help. Migration `20261205000900_road_help_requests.sql`:
+
+- `request_road_help` opens one request per person for 3 hours and messages up to 20 businesses of that kind within 30 km, paid or not. `road_help_requests_near` lists open requests near a business's listings.
+- `offer_road_help` lets a business offer; a business that would have to pay is told to top up first. The person sees the offers (`my_road_help_request`) and picks one with `accept_road_help_offer`.
+- On the match both sides pay together or neither does: the person pays the contacts fee (KSh 20) unless contacts are already open for them today, and that payment opens directory contacts for 24 hours; a business with a paid listing pays nothing, one without pays the same KSh 20 (charge kind `match`). Then each side sees the other's number. Fee income shows `road_help_match` as its own line.
