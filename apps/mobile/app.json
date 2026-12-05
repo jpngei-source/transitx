@@ -1,13 +1,14 @@
 {
   "expo": {
     "name": "Sojona",
-    "slug": "transitx",
+    "slug": "sojona",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.jpngei.sojona"
     },
     "android": {
       "adaptiveIcon": {
@@ -16,7 +17,17 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.jpngei.sojona",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION",
+        "POST_NOTIFICATIONS",
+        "VIBRATE"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -48,9 +59,22 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Sojona uses your location to find drivers near you, to show passengers where you are when you are online as a driver, and to share your position with the safety team if you press SOS."
+          "locationWhenInUsePermission": "Sojona uses your location to find drivers near you, to show passengers where you are when you are online as a driver, and to share your position with the safety team if you press SOS.",
+          "locationAlwaysAndWhenInUsePermission": "While you are online as a driver, Sojona uses your location in the background so ride requests near you still reach you when you use other apps. It stops when you go offline.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "androidForegroundServiceIcon": "./assets/android-icon-monochrome.png"
         }
-      ]
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#0B5FFF",
+          "defaultChannel": "default"
+        }
+      ],
+      "expo-task-manager"
     ],
     "experiments": {
       "typedRoutes": false

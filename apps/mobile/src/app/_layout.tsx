@@ -1,9 +1,12 @@
+// Background tasks must be defined when the bundle loads, before anything renders.
+import "../lib/backgroundLocation";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider } from "../auth/AuthProvider";
 import { I18nProvider, useI18n } from "../i18n";
 import { PresenceProvider } from "../lib/presence";
+import { PushKeeper } from "../components/PushKeeper";
 import { useColors } from "../theme/tokens";
 
 function RootStack() {
@@ -67,6 +70,7 @@ export default function RootLayout() {
       <I18nProvider>
         <AuthProvider>
           <PresenceProvider>
+            <PushKeeper />
             <StatusBar style="auto" />
             <RootStack />
           </PresenceProvider>
