@@ -3,6 +3,8 @@ import { AppState } from "react-native";
 import { useAuth } from "../auth/AuthProvider";
 import { supabase } from "./supabase";
 import { watchPosition } from "./location";
+import { useI18n } from "../i18n";
+import { askBackgroundPermission, startOnlineInBackground, stopOnlineInBackground } from "./backgroundLocation";
 
 // Whether the signed-in person is online as a rider, kept for the whole app. Going online is always a
 // tap on the Go online screen; this only keeps a rider who did that reachable while the app is open:
@@ -15,10 +17,15 @@ type Presence = {
   /** Read the status again, e.g. after going online or offline. */
   refresh: () => Promise<void>;
   goOffline: () => Promise<string | null>;
+  /** True while the installed app keeps the rider reachable in the background. */
+  inBackground: boolean;
+  /** Asks for "Allow all the time" location and starts background mode. */
+  enableBackground: () => Promise<boolean>;
 };
 
 const PresenceContext = createContext<Presence>({
   online: false, onlineUntil: null, refresh: async () => undefined, goOffline: async () => null,
+  inBackground: false, enableBackground: async () => false,
 });
 
 export const usePresence = () => useContext(PresenceContext);
@@ -27,6 +34,8 @@ const CHECK_IN_MS = 60_000;
 
 export function PresenceProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth();
+  const { t } = useI18n();
+  const [inBackground, setInBackground] = useState(false);
   const [online, setOnline] = useState(false);
   const [onlineUntil, setOnlineUntil] = useState<string | null>(null);
   const [onGps, setOnGps] = useState(false);
@@ -70,24 +79,46 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(id);
   }, [online, active, refresh]);
 
-  // Follow a GPS rider's position while the app is open, so passengers see where they really are.
+  // In the installed app, with "Allow all the time" location, a rider stays reachable while using other
+  // apps: a foreground service sends the position every 30 seconds. Stops as soon as they go offline.
+  const startBackground = useCallback(async () => {
+    const ok = await startOnlineInBackground(t.presence.serviceTitle, t.presence.serviceBody);
+    setInBackground(ok);
+    return ok;
+  }, [t]);
+  useEffect(() => {
+    if (online && onGps) void startBackground();
+    else {
+      void stopOnlineInBackground();
+      setInBackground(false);
+    }
+  }, [online, onGps, startBackground]);
+
+  const enableBackground = useCallback(async () => {
+    if (!(await askBackgroundPermission())) return false;
+    return online && onGps ? startBackground() : true;
+  }, [online, onGps, startBackground]);
+
+  // Otherwise follow a GPS rider's position while the app is open, so passengers see where they really are.
   const stopWatch = useRef<(() => void) | null>(null);
   useEffect(() => {
-    if (!supabase || !online || !onGps || !active) return;
+    if (!supabase || !online || !onGps || !active || inBackground) return;
     const client = supabase;
     let cancelled = false;
     void watchPosition((p) => { void client.rpc("update_driver_location", { p_lat: p.lat, p_lng: p.lng, p_location_name: null }); }, 10_000, 15)
       .then((stop) => { if (cancelled) stop(); else stopWatch.current = stop; });
     return () => { cancelled = true; stopWatch.current?.(); stopWatch.current = null; };
-  }, [online, onGps, active]);
+  }, [online, onGps, active, inBackground]);
 
   const goOffline = useCallback(async () => {
     if (!supabase) return null;
     const { error } = await supabase.rpc("go_offline");
+    await stopOnlineInBackground();
     await refresh();
     return error ? error.message : null;
   }, [refresh]);
 
-  const value = useMemo(() => ({ online, onlineUntil, refresh, goOffline }), [online, onlineUntil, refresh, goOffline]);
+  const value = useMemo(() => ({ online, onlineUntil, refresh, goOffline, inBackground, enableBackground }),
+    [online, onlineUntil, refresh, goOffline, inBackground, enableBackground]);
   return <PresenceContext.Provider value={value}>{children}</PresenceContext.Provider>;
 }
