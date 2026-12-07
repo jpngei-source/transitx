@@ -7,13 +7,18 @@ import type { Point } from "../lib/location";
 import { formatDistance } from "../lib/rides";
 import { ROAD_HELP_ICONS, type RoadHelpListing } from "../lib/roadHelp";
 import { useMapMode } from "../lib/mapMode";
+import { nativeMapsReady } from "../lib/mapsReady";
 import { MapModeSwitch } from "./MapModeSwitch";
 import { radius, space, useColors } from "../theme/tokens";
 
 const USUAL = "#6B7280";
 
 /** Road help near the person: businesses online now at their live spot (in colour), others at their usual spot (grey). */
-export function RoadHelpMap({ center, rows, height = 280 }: { center: Point; rows: RoadHelpListing[]; height?: number }) {
+export function RoadHelpMap(props: { center: Point; rows: RoadHelpListing[]; height?: number }) {
+  return nativeMapsReady ? <NativeRoadHelpMap {...props} /> : null;
+}
+
+function NativeRoadHelpMap({ center, rows, height = 280 }: { center: Point; rows: RoadHelpListing[]; height?: number }) {
   const c = useColors();
   const { t } = useI18n();
   const r = t.roadHelp;

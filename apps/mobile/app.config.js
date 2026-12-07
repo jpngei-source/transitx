@@ -10,6 +10,7 @@ module.exports = ({ config }) => {
   const mapsKey = process.env.GOOGLE_MAPS_API_KEY;
   return {
     ...config,
+    extra: { ...(config.extra ?? {}), googleMapsKeySet: !!mapsKey },
     android: {
       ...config.android,
       ...(googleServices ? { googleServicesFile: googleServices } : {}),
