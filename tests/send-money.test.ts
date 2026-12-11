@@ -36,8 +36,8 @@ describe("Send Money top-ups to the owner's number", () => {
   test("a claim needs a real-looking code, a number and an amount within the limits, and each code counts once", async () => {
     await assert.rejects(claim(amina, 100, "123"), /10-character M-Pesa code/);
     await assert.rejects(claim(amina, 100, "SLK4H7XYZ2", "12345"), /M-Pesa number you sent from/);
-    await assert.rejects(claim(amina, 5, "SLK4H7XYZ2"), /between KSh 10 and KSh 1000/);
-    await assert.rejects(claim(amina, 5000, "SLK4H7XYZ2"), /between KSh 10 and KSh 1000/);
+    await assert.rejects(claim(amina, 5, "SLK4H7XYZ2"), /between KSh 10 and KSh 250000/);
+    await assert.rejects(claim(amina, 250001, "SLK4H7XYZ2"), /between KSh 10 and KSh 250000/);
     await claim(amina, 200, " slk4h7xyz2 ");
     await assert.rejects(claim(brian, 200, "SLK4H7XYZ2"), /already been used/);
     assert.equal(await balance(amina), 0, "nothing is credited before an administrator checks it");

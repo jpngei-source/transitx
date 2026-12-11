@@ -81,7 +81,7 @@ describe("wallet and connection fees", () => {
     assert.equal(w.fees_enabled, false);
     assert.equal(Number(w.balance_minor), 0);
     assert.equal(Number(w.topup_min_minor), 1000);
-    assert.equal(Number(w.topup_max_minor), 100000);
+    assert.equal(Number(w.topup_max_minor), 25000000);
     assert.deepEqual(w.fees, { car: 1000, motorbike: 500, tuktuk: 500, ride_share: 1000, cargo: 1000, matatu: 1000, booking_link: 500,
       road_help_listing: 10000, road_help_contacts: 2000 });
 
@@ -132,12 +132,14 @@ describe("wallet and connection fees", () => {
     assert.ok(notice);
   });
 
-  test("top-ups must be KSh 10 to 1,000", async () => {
-    await assert.rejects(topUp(db, brian, 9), /between KSh 10 and KSh 1000/);
-    await assert.rejects(topUp(db, brian, 1001), /between KSh 10 and KSh 1000/);
+  test("top-ups must be KSh 10 to 250,000, M-Pesa's limit for one payment", async () => {
+    await assert.rejects(topUp(db, brian, 9), /between KSh 10 and KSh 250000/);
+    await assert.rejects(topUp(db, brian, 250001), /between KSh 10 and KSh 250000/);
     await topUp(db, brian, 10);
-    await topUp(db, brian, 1000);
-    assert.equal(await balance(db, brian), 101000);
+    await topUp(db, brian, 250000);
+    assert.equal(await balance(db, brian), 25001000);
+    // Nobody can set the limit above what M-Pesa accepts.
+    await assert.rejects(db.query(`update public.fee_settings set topup_max_minor = 25000100 where id = 1`), /topup_max_minor_check/);
   });
 
   test("Quick ride: accepting charges both sides KSh 10 for a car and KSh 5 for a motorbike", async () => {
