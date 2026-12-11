@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Button, Card, ChipGroup, EmptyState, Field, Loading, Notice, Screen, SectionTitle } from "../../components/ui";
 import { NumberStepper } from "../../components/NumberStepper";
 import { useAuth } from "../../auth/AuthProvider";
@@ -28,6 +28,9 @@ export default function Vehicles() {
   const c = useColors();
   const { t } = useI18n();
   const { session } = useAuth();
+  // Coming from "Start earning": the kind of vehicle is already chosen, and saving goes on to Go online.
+  const params = useLocalSearchParams<{ category?: string; next?: string }>();
+  const startCategory = (CATEGORIES as readonly string[]).includes(params.category ?? "") ? (params.category as Category) : undefined;
   const [vehicles, setVehicles] = useState<Vehicle[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -89,10 +92,12 @@ export default function Vehicles() {
       {adding ? (
         <AddVehicle
           ownerId={session.user.id}
+          initialCategory={startCategory}
           onSaved={async (category) => {
             setAdding(false);
             await load();
-            if (isGoods(category)) router.replace("/drive/cargo");
+            if (params.next === "start" && !isGoods(category) && !isPsv(category)) router.replace("/drive/online");
+            else if (isGoods(category)) router.replace("/drive/cargo");
             else if (isPsv(category)) router.replace("/drive/transit");
             else if (vehicles.length === 0) router.replace("/drive/publish");
           }}
@@ -104,9 +109,11 @@ export default function Vehicles() {
   );
 }
 
-function AddVehicle({ ownerId, onSaved }: { ownerId: string; onSaved: (category: Category) => void }) {
+function AddVehicle({ ownerId, onSaved, initialCategory }: {
+  ownerId: string; onSaved: (category: Category) => void; initialCategory?: Category;
+}) {
   const { t } = useI18n();
-  const [category, setCategory] = useState<Category>("saloon");
+  const [category, setCategory] = useState<Category>(initialCategory ?? "saloon");
   const [make, setMake] = useState("");
   const [model, setModel] = useState("");
   const [colour, setColour] = useState("");

@@ -1,16 +1,15 @@
 import { useCallback, useState } from "react";
 import { Linking, Platform, Text, View } from "react-native";
 import { Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
-import * as DocumentPicker from "expo-document-picker";
-import * as ImagePicker from "expo-image-picker";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Button, Card, Field, Loading, Notice, Screen } from "../../components/ui";
 import { useAuth } from "../../auth/AuthProvider";
 import { useI18n } from "../../i18n";
 import type { Strings } from "../../i18n/en";
 import { supabase } from "../../lib/supabase";
+import { chooseFile, takePhoto } from "../../lib/pickDocument";
 import {
-  acceptedMime, base64ToBytes, displayDate, MAX_FILE_BYTES, MIN_FILE_BYTES, missingRequired, parseExpiry, storagePath, type Requirement,
+  base64ToBytes, displayDate, MAX_FILE_BYTES, MIN_FILE_BYTES, missingRequired, parseExpiry, storagePath, type Requirement,
 } from "../../lib/verification";
 import { space, type, useColors } from "../../theme/tokens";
 
@@ -18,7 +17,6 @@ type Capability = keyof Strings["verification"]["capabilities"];
 type Status = "draft" | "pending" | "approved" | "rejected" | "expired";
 type Submission = { id: string; status: Status; rejection_reason: string | null; expires_at: string | null };
 type Doc = { id: string; document_type: string; storage_path: string; expires_on: string | null };
-type Picked = { uri: string; mime: string; size?: number; base64?: string | null };
 
 const BUCKET = "verification-documents";
 const COUNTRY = "KE";
@@ -301,26 +299,4 @@ function StatusNotice({ submission }: { submission: Submission | null }) {
     default:
       return null;
   }
-}
-
-async function takePhoto(deniedMessage: string): Promise<Picked | null> {
-  const permission = await ImagePicker.requestCameraPermissionsAsync();
-  if (!permission.granted) throw new Error(deniedMessage);
-  const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.7, base64: true });
-  if (result.canceled || !result.assets?.[0]) return null;
-  const a = result.assets[0];
-  // With base64 the camera always hands back JPEG data.
-  return { uri: a.uri, mime: a.base64 ? "image/jpeg" : acceptedMime(a.mimeType, a.fileName) ?? "image/jpeg", size: a.fileSize, base64: a.base64 };
-}
-
-async function chooseFile(wrongTypeMessage: string): Promise<Picked | null> {
-  const result = await DocumentPicker.getDocumentAsync({
-    type: ["image/jpeg", "image/png", "image/heic", "application/pdf"],
-    copyToCacheDirectory: true,
-  });
-  if (result.canceled || !result.assets?.[0]) return null;
-  const a = result.assets[0];
-  const mime = acceptedMime(a.mimeType, a.name);
-  if (!mime) throw new Error(wrongTypeMessage);
-  return { uri: a.uri, mime, size: a.size };
 }

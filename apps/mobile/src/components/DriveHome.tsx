@@ -121,15 +121,15 @@ export function DriveHome() {
       {state.quickStart && state.identity !== "pending" && state.identity !== "approved" ? (
         <Card style={{ borderColor: c.brand, marginBottom: space.lg }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, marginBottom: space.sm }}>
-            <Text style={[type.heading, { color: c.text, flex: 1 }]}>{t.drive.quickStartTitle}</Text>
+            <Text style={[type.heading, { color: c.text, flex: 1 }]}>{t.driveStart.homeTitle}</Text>
             <VehicleArt kind="boda" width={64} />
           </View>
-          <Text style={[type.body, { color: c.textSoft, marginBottom: space.md }]}>{t.drive.quickStartBody}</Text>
-          <Button label={t.drive.quickStartButton}
-            onPress={() => router.push({ pathname: "/verification/[capability]", params: { capability: "identity" } })} />
+          <Text style={[type.body, { color: c.textSoft, marginBottom: space.md }]}>{t.driveStart.homeBody}</Text>
+          <Button label={t.driveStart.homeButton} onPress={() => router.push("/drive/start")} />
         </Card>
       ) : null}
-      <Card>
+      {/* On quick start the 3 steps above are all it takes; the full checks stay a quiet second option. */}
+      {state.quickStart && state.identity !== "pending" && state.identity !== "approved" ? null : <Card>
         <Text style={[type.heading, { color: c.text, marginBottom: space.sm }]}>{t.drive.offerRides}</Text>
         <Text style={[type.body, { color: c.textSoft, marginBottom: space.sm }]}>{t.drive.verifyIntro}</Text>
         <Text style={[type.small, { color: c.textSoft, marginBottom: space.md }]}>{t.drive.chooseWork}</Text>
@@ -139,7 +139,7 @@ export function DriveHome() {
         <View style={{ marginTop: space.lg }}>
           <Button label={t.drive.continueVerification} onPress={() => router.push("/verification")} />
         </View>
-      </Card>
+      </Card>}
       </>
     );
   }
