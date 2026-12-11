@@ -7,7 +7,7 @@ export type NoticeData = {
   amount_minor?: number; balance_minor?: number; receipt?: string | null;
   request_id?: string; quote_id?: string; ride_id?: string | null; price_minor?: number; negotiated?: boolean;
   level?: number; of?: number; rule?: AbuseRule; days?: number | null; note?: string; overturned?: boolean;
-  cargo_request_id?: string; cargo_quote_id?: string; cargo_job_id?: string | null; owner_name?: string; provider_name?: string;
+  cargo_request_id?: string; riders?: number; cargo_quote_id?: string; cargo_job_id?: string | null; owner_name?: string; provider_name?: string;
   weight_kg?: number; cargo_type?: CargoType; on_the_way?: boolean; on_road_now?: boolean;
   departure_id?: string; transit_booking_id?: string; route?: string; when?: string;
   road_help_request_id?: string; category?: string; place?: string | null; distance_m?: number;
@@ -198,7 +198,7 @@ export const en = {
       account_restricted: (d: NoticeData) => `Your account is restricted for ${n(d.days ?? 0, "day")}. “${d.note}” You can appeal.`,
       account_case_closed: (d: NoticeData) => `An administrator looked at your account and took no action. “${d.note}”`,
       appeal_decided: (d: NoticeData) => d.overturned ? `Your appeal was accepted and the restriction is lifted. “${d.note}”` : `Your appeal was looked at and the restriction stays. “${d.note}”`,
-      cargo_requested: (d: NoticeData) => `${d.on_road_now ? "Needed now, on your road: " : d.on_the_way ? "On your way: " : "New cargo: "}${d.weight_kg?.toLocaleString("en-KE")} kg from ${d.pickup} to ${d.dropoff}. Send a price.`,
+      cargo_requested: (d: NoticeData) => `${d.on_road_now ? "Needed now, on your road: " : d.on_the_way ? "On your way: " : "New cargo: "}${d.weight_kg?.toLocaleString("en-KE")} kg from ${d.pickup} to ${d.dropoff}${d.riders ? `, ${d.riders === 1 ? "1 person" : `${d.riders} people`} riding along` : ""}. Send a price.`,
       cargo_quote_received: (d: NoticeData) => `${d.provider_name} can carry your cargo to ${d.dropoff} for ${ksh(d.amount_minor)}.`,
       cargo_countered: (d: NoticeData) => d.to === "provider" ? `${d.owner_name} offered ${ksh(d.amount_minor)} for ${d.pickup} to ${d.dropoff}.` : `${d.provider_name} answered with ${ksh(d.amount_minor)}.`,
       cargo_agreed: (d: NoticeData) => d.to === "provider" ? `${d.owner_name} accepted ${ksh(d.amount_minor)}. Collect from ${d.pickup}.` : `${d.provider_name} accepted ${ksh(d.amount_minor)}.`,
@@ -839,11 +839,19 @@ export const en = {
   cargo: {
     title: "Cargo",
     myCargo: "My cargo",
-    send: "Send cargo",
+    send: "Move cargo",
     sendHint: "Describe the load and transporters near you send prices. Asking is free.",
+    travelling: "Are you travelling with it?",
+    travellingNo: "No, just the cargo",
+    travellingYes: "Yes, we're going too",
+    riders: "People travelling with it",
+    fewerPeople: "One person fewer",
+    morePeople: "One person more",
+    ridersHint: "Including you. Transporters see this before they send a price.",
+    ridersAlong: (n: number) => (n === 1 ? "1 person riding along" : `${n} people riding along`),
     none: "No cargo yet",
     noneHint: "Tell us what needs moving and where. Transporters send prices within the day.",
-    what: "What are you sending?",
+    what: "What needs moving?",
     types: {
       general: "General goods", household: "Household / moving", building_materials: "Building materials",
       farm_produce: "Farm produce", livestock: "Livestock", fragile: "Fragile", perishable: "Perishable / cold",
@@ -1202,6 +1210,9 @@ export const en = {
     time: "Leaves the first stage at",
     repeat: "Repeat",
     repeatDays: (n: number) => (n === 1 ? "Once" : `${n} days`),
+    repeatHint: (n: number) => (n === 1 ? "Just this day" : `The same time on ${n} days in a row`),
+    fewerDays: "One day fewer",
+    moreDays: "One day more",
     seatsOffered: "Seats to sell on Sojona",
     seatsOfferedHelp: (n: number) => `Up to ${n}. Keep some back for people who board at the stage.`,
     crewPhone: "Crew phone (optional)",

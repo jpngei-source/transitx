@@ -34,7 +34,7 @@ export type CargoJobStatus = "agreed" | "collected" | "delivered" | "cancelled_b
 
 export type CargoJob = {
   job_id: string; status: CargoJobStatus; my_role: "owner" | "provider"; agreed_minor: number; currency: string;
-  cargo_type: CargoType; description: string; weight_kg: number; needs_loading: boolean;
+  cargo_type: CargoType; description: string; weight_kg: number; needs_loading: boolean; riders: number;
   pickup_name: string; pickup_note: string | null; dropoff_name: string; distance_m: number; ready_at: string;
   agreed_at: string; collected_at: string | null; delivered_at: string | null; cancelled_at: string | null; cancel_reason: string | null;
   owner_name: string; owner_phone: string | null; provider_name: string; provider_phone: string | null;
@@ -50,7 +50,7 @@ export type Suggested = { distance_minor: number; weight_minor: number; loading_
 
 export type OpenCargoRequest = {
   request_id: string; cargo_type: CargoType; description: string; weight_kg: number;
-  length_cm: number | null; width_cm: number | null; height_cm: number | null; needs_loading: boolean;
+  length_cm: number | null; width_cm: number | null; height_cm: number | null; needs_loading: boolean; riders: number;
   pickup_name: string; pickup_note: string | null; dropoff_name: string; distance_m: number; ready_at: string; currency: string;
   pickup_distance_m: number; owner_name: string; owner_rating: string | null; owner_ratings: number; expires_at: string;
   suggested: Suggested; vehicle_id: string; on_the_way: boolean;

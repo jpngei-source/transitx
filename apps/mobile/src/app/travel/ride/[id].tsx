@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { Alert, Linking, Platform, Switch, Text, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Button, Card, ChipGroup, Field, Loading, Notice, Screen, SectionTitle, TrustBadgeChip } from "../../../components/ui";
+import { NumberStepper } from "../../../components/NumberStepper";
 import { useAuth, type TrustBadge } from "../../../auth/AuthProvider";
 import { useI18n } from "../../../i18n";
 import type { Strings } from "../../../i18n/en";
@@ -282,8 +283,8 @@ export default function Ride() {
           <SectionTitle>{t.travel.yourTrip}</SectionTitle>
           <Text style={[type.small, { color: c.textSoft }]}>{`${t.travel.pickup}: ${from.name}${params.eta ? `, ${formatKenyaDateTime(params.eta, language)}` : ""}`}</Text>
           <Text style={[type.small, { color: c.textSoft, marginBottom: space.lg }]}>{`${t.travel.dropoff}: ${to.name}`}</Text>
-          <ChipGroup<number> label={t.travel.seatsToRequest} value={chosen} onChange={setSeats}
-            options={Array.from({ length: Math.min(4, ride.seats_left) }, (_, i) => ({ value: i + 1, label: String(i + 1) }))} />
+          <NumberStepper label={t.travel.seatsToRequest} value={chosen} onChange={setSeats} min={1} max={Math.max(1, ride.seats_left)}
+            decreaseLabel={t.travel.fewerSeats} increaseLabel={t.travel.moreSeats} />
           <Field label={t.travel.message} placeholder={t.travel.messagePlaceholder} value={message} onChangeText={setMessage} multiline maxLength={300} />
           <Notice>{t.travel.payNote(formatMoney(ride.price_per_seat_minor * chosen, ride.currency))}</Notice>
           <Text style={[type.small, { color: c.textMuted, marginBottom: space.md }]}>{t.travel.requestNote}</Text>

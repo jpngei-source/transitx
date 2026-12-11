@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { Button, Card, ChipGroup, EmptyState, Field, Loading, Notice, Screen, SectionTitle } from "../../components/ui";
+import { NumberStepper } from "../../components/NumberStepper";
 import { useAuth } from "../../auth/AuthProvider";
 import { useI18n } from "../../i18n";
 import { supabase } from "../../lib/supabase";
@@ -165,15 +166,12 @@ function AddVehicle({ ownerId, onSaved }: { ownerId: string; onSaved: (category:
         value={plate} onChangeText={setPlate} autoCapitalize="characters" autoCorrect={false} maxLength={10}
       />
       {isPsv(category) ? (
-        <Field label={t.drive.seats} help={t.transit.psvSeatsHelp(PSV_MAX_SEATS[category])} value={psvSeats} onChangeText={setPsvSeats}
-          keyboardType="number-pad" maxLength={2} error={errors.psvSeats} />
+        <NumberStepper label={t.drive.seats} hint={errors.psvSeats ?? t.transit.psvSeatsHelp(PSV_MAX_SEATS[category])}
+          value={Math.min(Number(psvSeats) || 1, PSV_MAX_SEATS[category])} onChange={(n) => setPsvSeats(String(n))}
+          min={1} max={PSV_MAX_SEATS[category]} decreaseLabel={t.travel.fewerSeats} increaseLabel={t.travel.moreSeats} />
       ) : isGoods(category) ? null : (
-        <ChipGroup<number>
-          label={t.drive.seats}
-          value={seats}
-          onChange={setSeats}
-          options={Array.from({ length: MAX_SEATS[category] ?? 7 }, (_, i) => ({ value: i + 1, label: String(i + 1) }))}
-        />
+        <NumberStepper label={t.drive.seats} value={seats} onChange={setSeats} min={1} max={MAX_SEATS[category] ?? 7}
+          decreaseLabel={t.travel.fewerSeats} increaseLabel={t.travel.moreSeats} />
       )}
       {services.cargo && carries(category) ? (
         <Field label={t.drive.capacity} help={t.drive.capacityHelp} value={capacity} onChangeText={setCapacity}

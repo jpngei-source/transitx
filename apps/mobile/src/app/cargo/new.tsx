@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Text, View } from "react-native";
 import { router } from "expo-router";
 import { Button, ChipGroup, Field, Loading, Notice, Screen, SectionTitle, Segmented } from "../../components/ui";
+import { NumberStepper } from "../../components/NumberStepper";
 import { PlacePicker } from "../../components/PlacePicker";
 import { WhenPicker, resolveWhen, type When } from "../../components/WhenPicker";
 import { useAuth } from "../../auth/AuthProvider";
@@ -17,7 +18,7 @@ import { space, type, useColors } from "../../theme/tokens";
 
 const newKey = () => `cargo-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
-// Send cargo: what it is, how heavy, where from and to, and when it's ready. Transporters then send prices.
+// Move cargo: what it is, how heavy, where from and to, and when it's ready. Transporters then send prices.
 // "Right now" comes first: often the load is already at the roadside and a truck with space is passing.
 export default function NewCargo() {
   const c = useColors();
@@ -30,6 +31,9 @@ export default function NewCargo() {
   const [weight, setWeight] = useState("");
   const [size, setSize] = useState({ length: "", width: "", height: "" });
   const [loading, setLoading] = useState<"yes" | "no">("no");
+  // Farm produce and building materials often travel with their owner, so say how many people ride along.
+  const [travelling, setTravelling] = useState<"yes" | "no">("no");
+  const [riders, setRiders] = useState(1);
   const [from, setFrom] = useState<Place | null>(null);
   const [to, setTo] = useState<Place | null>(null);
   const [note, setNote] = useState("");
@@ -97,6 +101,7 @@ export default function NewCargo() {
       p_pickup_name: from.name, p_pickup_lat: from.lat, p_pickup_lng: from.lng, p_pickup_note: note.trim() || null,
       p_dropoff_name: to.name, p_dropoff_lat: to.lat, p_dropoff_lng: to.lng,
       p_ready_at: cargoReadyAt(chosen.day, chosen.slot).toISOString(), p_idempotency_key: key,
+      p_riders: travelling === "yes" ? riders : 0,
     });
     setBusy(false);
     if (error) return setFailure(error.message || t.common.error);
@@ -131,6 +136,16 @@ export default function NewCargo() {
         <Segmented<"yes" | "no"> label={s.loading} value={loading} onChange={setLoading}
           options={[{ value: "no", label: s.loadingNo }, { value: "yes", label: s.loadingYes }]} />
       </View>
+
+      <Text style={[type.small, { color: c.textSoft, fontWeight: "600", marginBottom: space.xs }]}>{s.travelling}</Text>
+      <View style={{ marginBottom: space.lg }}>
+        <Segmented<"yes" | "no"> label={s.travelling} value={travelling} onChange={setTravelling}
+          options={[{ value: "no", label: s.travellingNo }, { value: "yes", label: s.travellingYes }]} />
+      </View>
+      {travelling === "yes" ? (
+        <NumberStepper label={s.riders} value={riders} onChange={setRiders} min={1} max={6} hint={s.ridersHint}
+          decreaseLabel={s.fewerPeople} increaseLabel={s.morePeople} />
+      ) : null}
 
       <SectionTitle>{s.from}</SectionTitle>
       <PlacePicker label={s.from} value={from} onChange={setFrom} places={places} exclude={to ? [to.id] : []} exact />
