@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -145,12 +145,9 @@ export default function RequestRide() {
       {locationOff ? <Notice tone="warning">{o.locationDenied}</Notice> : null}
       <PlacePicker label={o.dropoff} value={to} onChange={setTo} places={places} exclude={from ? [from.id] : []} exact />
 
-      {!to ? (
-        <>
-          <Text style={[type.small, { color: c.textMuted, marginBottom: space.md }]}>{o.ways.chooseDestination}</Text>
-          {from ? <LiveMap center={from} pickup={from} drivers={drivers} /> : null}
-        </>
-      ) : null}
+      {/* The map of who is around stays in one place, above the choices. */}
+      {from ? <LiveMap center={from} pickup={from} drivers={drivers} height={220} /> : null}
+      {!to ? <Text style={[type.small, { color: c.textMuted, marginBottom: space.md }]}>{o.ways.chooseDestination}</Text> : null}
 
       {/* 2. Every way to get there, in one list */}
       {from && to ? (
@@ -161,16 +158,16 @@ export default function RequestRide() {
             {(quotes ?? []).map((q) => (
               <Option key={q.vehicle_class} art={CLASS_ART[q.vehicle_class]} selected={choice === q.vehicle_class}
                 onPress={() => setChoice(q.vehicle_class)}
-                title={o.classes[q.vehicle_class]} hint={o.classHints[q.vehicle_class]}
-                status={o.nearby(q.drivers_nearby)} statusGood={q.drivers_nearby > 0}
-                price={o.ways.about(formatMoney(q.fare_minor, q.currency))} sub={o.minutes(minutes(q.duration_s))} />
+                title={o.classes[q.vehicle_class]}
+                status={`${o.nearby(q.drivers_nearby)} · ${o.ways.trip(minutes(q.duration_s))}`} statusGood={q.drivers_nearby > 0}
+                price={`~${formatMoney(q.fare_minor, q.currency)}`} sub={null} />
             ))}
             <Option art="share" selected={choice === "shared"} onPress={() => setChoice("shared")}
-              title={o.ways.shared} hint={o.ways.sharedHint}
+              title={o.ways.shared}
               status={foundLine(shared, o.ways.sharedToday)} statusGood={!!shared && shared.count > 0}
               price={shared?.fromMinor != null ? o.ways.from(formatMoney(shared.fromMinor)) : null} sub={shared?.fromMinor != null ? o.ways.perPerson : null} />
             <Option art="bus" selected={choice === "transit"} onPress={() => setChoice("transit")}
-              title={o.ways.transit} hint={o.ways.transitHint}
+              title={o.ways.transit}
               status={foundLine(transit, o.ways.transitToday)} statusGood={!!transit && transit.count > 0}
               price={transit?.fromMinor != null ? o.ways.from(formatMoney(transit.fromMinor)) : null} sub={transit?.fromMinor != null ? o.ways.perPerson : null} />
           </View>
@@ -181,13 +178,13 @@ export default function RequestRide() {
       {/* 3. Boda, tuk-tuk or taxi: how to book, then one button */}
       {chosen && from && to ? (
         <>
-          <SectionTitle>{o.ways.howTitle}</SectionTitle>
-          <View accessibilityRole="radiogroup" style={{ gap: space.sm, marginBottom: space.md }}>
-            <HowOption selected={how === "quick"} onPress={() => setHow("quick")} icon="flash-outline"
-              title={o.ways.requestNow} hint={o.ways.requestNowHint(formatMoney(chosen.fare_minor, chosen.currency))} />
-            <HowOption selected={how === "quotes"} onPress={() => setHow("quotes")} icon="pricetags-outline"
-              title={o.ways.askPrices} hint={o.ways.askPricesHint} />
-          </View>
+          {/* Request now is the default. Naming your own price is one quiet tap away, not a second form. */}
+          {how === "quotes" ? <Notice>{o.ways.askPricesHint}</Notice> : null}
+          <Pressable accessibilityRole="button" onPress={() => setHow(how === "quick" ? "quotes" : "quick")} hitSlop={6}
+            style={{ flexDirection: "row", alignItems: "center", gap: space.xs, marginBottom: space.md }}>
+            <Ionicons name={how === "quick" ? "pricetags-outline" : "flash-outline"} size={18} color={c.brand} />
+            <Text style={[type.small, { color: c.brand, fontWeight: "600" }]}>{how === "quick" ? o.ways.offerPrice : o.ways.requestInstead}</Text>
+          </Pressable>
 
           {noteOpen ? (
             <Field label={o.pickupNote} placeholder={o.pickupNotePlaceholder} value={note} onChangeText={setNote} maxLength={200} />
@@ -198,8 +195,6 @@ export default function RequestRide() {
               <Text style={[type.small, { color: c.brand, fontWeight: "600" }]}>{o.ways.addNote}</Text>
             </Pressable>
           )}
-
-          <LiveMap center={from} pickup={from} drivers={drivers} />
 
           {chosen.drivers_nearby === 0 ? <Notice>{o.noneNearby}</Notice> : null}
           {fee > 0 ? (
@@ -235,8 +230,8 @@ export default function RequestRide() {
 }
 
 /** One way to travel: picture, name, who is around, and the estimated price. */
-function Option({ art, title, hint, status, statusGood, price, sub, selected, onPress }: {
-  art: ArtKind; title: string; hint: string; status: string; statusGood: boolean;
+function Option({ art, title, status, statusGood, price, sub, selected, onPress }: {
+  art: ArtKind; title: string; status: string; statusGood: boolean;
   price: string | null; sub: string | null; selected: boolean; onPress: () => void;
 }) {
   const c = useColors();
@@ -251,8 +246,7 @@ function Option({ art, title, hint, status, statusGood, price, sub, selected, on
       <VehicleArt kind={art} width={62} />
       <View style={{ flex: 1 }}>
         <Text style={[type.subheading, { color: c.text }]}>{title}</Text>
-        <Text style={[type.small, { color: c.textMuted }]}>{hint}</Text>
-        <Text style={[type.small, { color: statusGood ? c.success : c.textMuted, marginTop: 2 }]}>{status}</Text>
+        <Text style={[type.small, { color: statusGood ? c.success : c.textMuted, marginTop: 2 }]} numberOfLines={1}>{status}</Text>
       </View>
       {price ? (
         <View style={{ alignItems: "flex-end", maxWidth: 110 }}>
@@ -260,30 +254,6 @@ function Option({ art, title, hint, status, statusGood, price, sub, selected, on
           {sub ? <Text style={[type.small, { color: c.textMuted }]}>{sub}</Text> : null}
         </View>
       ) : null}
-    </Pressable>
-  );
-}
-
-/** Request now, or ask drivers for prices: a clear card each, rather than a two-word switch. */
-function HowOption({ icon, title, hint, selected, onPress }: {
-  icon: "flash-outline" | "pricetags-outline"; title: string; hint: string; selected: boolean; onPress: () => void;
-}): ReactNode {
-  const c = useColors();
-  return (
-    <Pressable accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={onPress}
-      style={({ pressed }) => ({
-        flexDirection: "row", alignItems: "flex-start", gap: space.md, padding: space.md, borderRadius: radius.lg,
-        borderWidth: selected ? 2 : 1, borderColor: selected ? c.brand : c.border,
-        backgroundColor: selected ? c.brandSoft : c.surface, opacity: pressed ? 0.85 : 1,
-      })}>
-      <Ionicons name={selected ? "radio-button-on" : "radio-button-off"} size={22} color={selected ? c.brand : c.textMuted} />
-      <View style={{ flex: 1 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.xs }}>
-          <Ionicons name={icon} size={18} color={c.text} />
-          <Text style={[type.subheading, { color: c.text }]}>{title}</Text>
-        </View>
-        <Text style={[type.small, { color: c.textMuted, marginTop: 2 }]}>{hint}</Text>
-      </View>
     </Pressable>
   );
 }
