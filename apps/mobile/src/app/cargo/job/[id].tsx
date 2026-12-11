@@ -85,7 +85,8 @@ export default function CargoJobScreen() {
       <Card style={{ marginTop: space.md }}>
         <Text accessibilityRole="header" style={[type.heading, { color: c.text }]}>{`${job.pickup_name} → ${job.dropoff_name}`}</Text>
         <Text style={[type.small, { color: c.textSoft, marginTop: space.xs }]}>
-          {[s.types[job.cargo_type], s.tonnes(job.weight_kg), `≈ ${formatDistance(job.distance_m)}`, job.needs_loading ? s.loading : null]
+          {[s.types[job.cargo_type], s.tonnes(job.weight_kg), `≈ ${formatDistance(job.distance_m)}`, job.needs_loading ? s.loading : null,
+            job.riders > 0 ? s.ridersAlong(job.riders) : null]
             .filter(Boolean).join(" · ")}
         </Text>
         <Text style={[type.small, { color: c.textSoft, marginTop: space.xs }]}>{job.description}</Text>

@@ -273,7 +273,7 @@ function LoadCard({ r, vehicles, onChanged }: { r: OpenCargoRequest; vehicles: V
       <Text style={[type.small, { color: c.textSoft, marginTop: space.xs }]}>
         {[s.types[r.cargo_type], s.tonnes(r.weight_kg),
           [r.length_cm, r.width_cm, r.height_cm].every((d) => d != null) ? `${r.length_cm}×${r.width_cm}×${r.height_cm} cm` : null,
-          r.needs_loading ? s.loading : null].filter(Boolean).join(" · ")}
+          r.needs_loading ? s.loading : null, r.riders > 0 ? s.ridersAlong(r.riders) : null].filter(Boolean).join(" · ")}
       </Text>
       <Text style={[type.small, { color: c.textSoft, marginTop: space.xs }]}>{r.description}</Text>
       <Text style={[type.small, { color: c.textMuted, marginTop: space.xs }]}>

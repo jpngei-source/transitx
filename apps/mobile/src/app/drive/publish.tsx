@@ -3,6 +3,7 @@ import { Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { Button, ChipGroup, Field, Loading, Notice, Screen } from "../../components/ui";
 import { PlacePicker } from "../../components/PlacePicker";
+import { NumberStepper } from "../../components/NumberStepper";
 import { useAuth } from "../../auth/AuthProvider";
 import { useI18n } from "../../i18n";
 import { supabase } from "../../lib/supabase";
@@ -180,12 +181,8 @@ export default function PublishJourney() {
         />
       )}
       {vehicle ? (
-        <ChipGroup<number>
-          label={t.drive.seatsOffered}
-          value={seats}
-          onChange={setSeats}
-          options={Array.from({ length: vehicle.seats }, (_, i) => ({ value: i + 1, label: String(i + 1) }))}
-        />
+        <NumberStepper label={t.drive.seatsOffered} value={seats ?? 1} onChange={setSeats} min={1} max={vehicle.seats}
+          decreaseLabel={t.travel.fewerSeats} increaseLabel={t.travel.moreSeats} />
       ) : null}
 
       <Field

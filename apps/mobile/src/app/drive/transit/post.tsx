@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { Button, ChipGroup, Field, Loading, Notice, Screen } from "../../../components/ui";
+import { NumberStepper } from "../../../components/NumberStepper";
 import { useAuth } from "../../../auth/AuthProvider";
 import { useI18n } from "../../../i18n";
 import { supabase } from "../../../lib/supabase";
@@ -94,10 +95,13 @@ export default function PostDeparture() {
         options={days.map((d) => ({ value: d, label: dayLabel(d, language) }))} />
       <Field label={s.time} help={t.drive.timeHelp} placeholder="06:30" value={time} onChangeText={setTime}
         keyboardType="numbers-and-punctuation" maxLength={5} error={errors.time} />
-      <ChipGroup<number> label={s.repeat} value={repeat} onChange={setRepeat}
-        options={[1, 2, 3, 5, 7].map((n) => ({ value: n, label: s.repeatDays(n) }))} />
-      <Field label={s.seatsOffered} help={vehicle ? s.seatsOfferedHelp(vehicle.seats) : undefined} value={seats} onChangeText={setSeats}
-        keyboardType="number-pad" maxLength={2} error={errors.seats} />
+      <NumberStepper label={s.repeat} value={repeat} onChange={setRepeat} min={1} max={7} hint={s.repeatHint(repeat)}
+        decreaseLabel={s.fewerDays} increaseLabel={s.moreDays} />
+      {vehicle ? (
+        <NumberStepper label={s.seatsOffered} hint={errors.seats ?? s.seatsOfferedHelp(vehicle.seats)}
+          value={Math.min(Math.max(1, Number(seats) || 1), vehicle.seats)} onChange={(n) => setSeats(String(n))}
+          min={1} max={vehicle.seats} decreaseLabel={t.travel.fewerSeats} increaseLabel={t.travel.moreSeats} />
+      ) : null}
       <Field label={s.crewPhone} help={s.crewPhoneHelp} placeholder="0712 345 678" value={crew} onChangeText={setCrew}
         keyboardType="phone-pad" maxLength={16} error={errors.crew} />
       <Field label={s.note} placeholder={s.notePlaceholder} value={note} onChangeText={setNote} maxLength={200} />
