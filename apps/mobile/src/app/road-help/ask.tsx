@@ -10,7 +10,7 @@ import { supabase } from "../../lib/supabase";
 import { usePlaces } from "../../lib/places";
 import { currentPosition, type Point } from "../../lib/location";
 import { formatDistance, formatMoney, type Place } from "../../lib/rides";
-import { displayPhone, ROAD_HELP_CATEGORIES, ROAD_HELP_ICONS, type MyRoadHelpRequestRow, type RoadHelpCategory } from "../../lib/roadHelp";
+import { displayPhone, ROAD_HELP_REQUEST_CATEGORIES, ROAD_HELP_ICONS, type MyRoadHelpRequestRow, type RoadHelpCategory } from "../../lib/roadHelp";
 import { space, type, useColors } from "../../theme/tokens";
 
 // "Ask for help": the person in trouble posts what they need and where they are. Businesses of that
@@ -28,7 +28,7 @@ export default function AskRoadHelp() {
   const [fee, setFee] = useState(0);
   const [openUntil, setOpenUntil] = useState<string | null>(null);
   const [category, setCategory] = useState<RoadHelpCategory>(
-    ROAD_HELP_CATEGORIES.includes(params.category as RoadHelpCategory) ? (params.category as RoadHelpCategory) : "mechanic");
+    ROAD_HELP_REQUEST_CATEGORIES.includes(params.category as RoadHelpCategory) ? (params.category as RoadHelpCategory) : "mechanic");
   const [note, setNote] = useState("");
   const [here, setHere] = useState<Point | null>(null);
   const [locating, setLocating] = useState(true);
@@ -185,7 +185,7 @@ export default function AskRoadHelp() {
       <Text style={[type.small, { color: c.textSoft, marginBottom: space.lg }]}>{a.intro(fee > 0 ? formatMoney(fee, "KES") : null)}</Text>
       {notices}
       <ChipGroup<RoadHelpCategory> label={a.what} value={category} onChange={setCategory}
-        options={ROAD_HELP_CATEGORIES.map((k) => ({ value: k, label: r.categories[k] }))} />
+        options={ROAD_HELP_REQUEST_CATEGORIES.map((k) => ({ value: k, label: r.categories[k] }))} />
       {locating ? (
         <Text style={[type.small, { color: c.textMuted, marginBottom: space.md }]}>{r.locating}</Text>
       ) : here ? (

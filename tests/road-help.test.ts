@@ -146,4 +146,23 @@ describe("road help", () => {
     assert.ok((await near(free)).find((f) => f.listing_id === gList)?.phone);
     await asUser(db, owner, () => db.query(`select public.set_fee_settings(true, null, null)`));
   });
+
+  test("travellers find places to stop too: lodgings, hotels, food, chemists and more", async () => {
+    await asUser(db, owner, () => db.query(`select public.set_fee_settings(false, null, null)`));
+    const inn = await createAuthUser(db, { name: "Matuu Inn", phone: "254711000065" });
+    const lodge = await save(inn, { name: "Matuu Inn", category: "lodging", phone: "0713 000 065" });
+    await pay(inn, lodge);
+    assert.deepEqual((await near(stranded, YATTA_ROAD, "lodging")).map((f) => f.listing_id), [lodge]);
+    const kinds = ["hotel", "restaurant", "pharmacy", "police", "money", "shop", "car_wash", "parking", "rest_stop", "auto_electrician"];
+    for (const [i, kind] of kinds.entries()) {
+      const who = await createAuthUser(db, { name: `Owner ${i}`, phone: `2547120000${10 + i}` });
+      await save(who, { name: `Matuu ${kind}`, category: kind, phone: "0713 000 065" });
+    }
+    // Ask for help stays for urgent help: a hotel isn't something businesses bid on.
+    await assert.rejects(asUser(db, stranded, () => db.query(
+      `select public.request_road_help('hotel', $1, $2, 'Yatta road', null)`, [YATTA_ROAD.lat, YATTA_ROAD.lng])), /kind of help/);
+    await asUser(db, stranded, () => db.query(
+      `select public.request_road_help('auto_electrician', $1, $2, 'Yatta road', 'Flat battery')`, [YATTA_ROAD.lat, YATTA_ROAD.lng]));
+    await asUser(db, owner, () => db.query(`select public.set_fee_settings(true, null, null)`));
+  });
 });

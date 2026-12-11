@@ -21,8 +21,8 @@ const VEHICLE: Record<Lang, Record<string, string>> = {
   sw: { motorbike: "boda boda", tuktuk: "tuk-tuk", car: "teksi" },
 };
 const HELP: Record<Lang, Record<string, string>> = {
-  en: { mechanic: "a mechanic", spare_parts: "spare parts", towing: "towing", tyre_repair: "tyre repair", fuel: "fuel", hospital: "a hospital", ambulance: "an ambulance" },
-  sw: { mechanic: "fundi wa magari", spare_parts: "vipuri", towing: "gari la kuvuta", tyre_repair: "fundi wa tairi", fuel: "mafuta", hospital: "hospitali", ambulance: "ambulensi" },
+  en: { auto_electrician: "an auto electrician", mechanic: "a mechanic", spare_parts: "spare parts", towing: "towing", tyre_repair: "tyre repair", fuel: "fuel", hospital: "a hospital", ambulance: "an ambulance" },
+  sw: { auto_electrician: "fundi umeme wa gari", mechanic: "fundi wa magari", spare_parts: "vipuri", towing: "gari la kuvuta", tyre_repair: "fundi wa tairi", fuel: "mafuta", hospital: "hospitali", ambulance: "ambulensi" },
 };
 
 type T = (d: PushData, l: Lang) => [string, string];

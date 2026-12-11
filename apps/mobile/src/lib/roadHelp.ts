@@ -1,12 +1,31 @@
-// Road help: mechanics, spare parts, towing, tyre repair, fuel, hospitals and ambulances near a breakdown
-// or accident. Pure helpers shared by the finder and the business screens (tested in tests/road-help-app.test.ts).
+// Road help: everything a traveller may need on the road. Breakdown help (mechanics, towing, tyres,
+// batteries, spare parts, fuel), health and safety (hospitals, ambulances, chemists, police) and places to
+// stop (lodgings, hotels, food, rest stops, cash, shops, car wash, secure parking). Pure helpers shared by the finder and the business screens (tested in tests/road-help-app.test.ts).
 
-export type RoadHelpCategory = "mechanic" | "spare_parts" | "towing" | "tyre_repair" | "fuel" | "hospital" | "ambulance";
-export const ROAD_HELP_CATEGORIES: RoadHelpCategory[] = ["mechanic", "towing", "tyre_repair", "spare_parts", "fuel", "hospital", "ambulance"];
+export type RoadHelpCategory =
+  | "mechanic" | "towing" | "tyre_repair" | "auto_electrician" | "spare_parts" | "fuel" | "car_wash" | "parking"
+  | "hospital" | "ambulance" | "pharmacy" | "police"
+  | "lodging" | "hotel" | "restaurant" | "rest_stop"
+  | "money" | "shop";
+
+/** Every kind of place a business can list as, in the order the finder shows them (same list as the database). */
+export const ROAD_HELP_CATEGORIES: RoadHelpCategory[] = [
+  "fuel", "mechanic", "towing", "tyre_repair", "auto_electrician", "spare_parts",
+  "hospital", "ambulance", "pharmacy", "police",
+  "lodging", "hotel", "restaurant", "rest_stop",
+  "money", "shop", "car_wash", "parking",
+];
+
+/** Kinds you can "Ask for help" with: urgent vehicle or medical help. Hotels and shops you just call. */
+export const ROAD_HELP_REQUEST_CATEGORIES: RoadHelpCategory[] = [
+  "mechanic", "towing", "tyre_repair", "auto_electrician", "spare_parts", "fuel", "hospital", "ambulance",
+];
 
 /** Ionicons names for each kind of help. */
 export const ROAD_HELP_ICONS: Record<RoadHelpCategory, string> = {
   mechanic: "construct", spare_parts: "cog", towing: "car", tyre_repair: "disc", fuel: "flame", hospital: "medkit", ambulance: "pulse",
+  auto_electrician: "battery-charging", car_wash: "water", parking: "lock-closed", pharmacy: "bandage", police: "shield",
+  lodging: "bed", hotel: "business", restaurant: "restaurant", rest_stop: "cafe", money: "cash", shop: "cart",
 };
 
 export type RoadHelpListing = {
