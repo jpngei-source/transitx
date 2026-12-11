@@ -8,6 +8,8 @@ import type { Point } from "../lib/location";
 import { compass, summariseDrivers, type NearDriver } from "../lib/ondemand";
 import { formatDistance } from "../lib/rides";
 import { useMapMode } from "../lib/mapMode";
+import { nativeMapsReady } from "../lib/mapsReady";
+import { LiveMap as TextLiveMap } from "./LiveMap.web";
 import { MapModeSwitch } from "./MapModeSwitch";
 import { radius, space, type, useColors } from "../theme/tokens";
 
@@ -20,7 +22,7 @@ const PARKED = "#6B7280";
  * which way they're heading), the pickup, and optionally the driver who accepted the ride. It can be
  * opened full screen, and shown as a map, satellite photo or terrain.
  */
-export function LiveMap({ center, drivers, pickup, dropoff, myDriver, height = 360, showSummary = true }: {
+function NativeLiveMap({ center, drivers, pickup, dropoff, myDriver, height = 360, showSummary = true }: {
   center: Point;
   drivers?: NearDriver[] | null;
   pickup?: Point | null;
@@ -155,3 +157,8 @@ const styles = StyleSheet.create({
   sheet: { position: "absolute", left: 0, right: 0, bottom: 0, borderTopWidth: 1, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg,
     paddingHorizontal: space.lg, paddingTop: space.md },
 });
+
+/** The live map, or (in an Android build without a Maps key) the same counts as text. */
+export function LiveMap(props: Parameters<typeof NativeLiveMap>[0]) {
+  return nativeMapsReady ? <NativeLiveMap {...props} /> : <TextLiveMap {...props} />;
+}

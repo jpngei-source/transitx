@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
+import { forgetThisPhone } from "../lib/push";
+import { stopOnlineInBackground } from "../lib/backgroundLocation";
 
 export type TrustBadge = "basic" | "contact_verified" | "identity_verified" | "id_submitted" | "provider_pending" | "provider_verified";
 export type AppMode = "travel" | "provide";
@@ -156,6 +158,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       },
       signOut: async () => {
+        // A phone that signs out stops ringing for this person and stops reporting their position.
+        await stopOnlineInBackground();
+        await requireClient().rpc("go_offline");
+        await forgetThisPhone();
         await requireClient().auth.signOut();
         setSession(null);
         setProfile(null);

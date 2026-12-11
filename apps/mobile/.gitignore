@@ -39,3 +39,8 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Firebase and service-account files stay out of git (supplied to EAS builds as secret env files)
+google-services.json
+*-firebase-adminsdk-*.json
+service-account*.json

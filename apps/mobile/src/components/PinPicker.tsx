@@ -3,6 +3,7 @@ import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-nativ
 import MapView, { type Region } from "react-native-maps";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { nativeMapsReady } from "../lib/mapsReady";
 import { useI18n } from "../i18n";
 import { addressAt } from "../lib/geocode";
 import { currentPosition, type Point } from "../lib/location";
@@ -12,7 +13,7 @@ import { minTouch, radius, space, type, useColors } from "../theme/tokens";
 import { Button } from "./ui";
 import { MapModeSwitch } from "./MapModeSwitch";
 
-export const pinAvailable = true;
+export const pinAvailable = nativeMapsReady;
 
 /**
  * Full-screen map with a pin fixed in the middle: the person moves the map until the pin sits on the

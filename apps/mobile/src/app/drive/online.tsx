@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Linking, Pressable, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { Button, Card, ChipGroup, EmptyState, Loading, Notice, Screen, SectionTitle } from "../../components/ui";
 import { PlacePicker } from "../../components/PlacePicker";
@@ -10,6 +10,7 @@ import { supabase, uniqueTopic } from "../../lib/supabase";
 import { usePlaces } from "../../lib/places";
 import { currentPosition } from "../../lib/location";
 import { usePresence } from "../../lib/presence";
+import { backgroundAvailable, backgroundPermission } from "../../lib/backgroundLocation";
 import { displayPlate, formatDistance, formatKenyaDateTime, formatMoney, type Place } from "../../lib/rides";
 import { minutes } from "../../lib/ondemand";
 import { CLASS_ART, VehicleArt } from "../../components/VehicleArt";
@@ -286,11 +287,48 @@ export default function DriveOnline() {
             <Button variant="quiet" label={t.ondemand.goOffline} loading={busy === "offline"} disabled={!!status.current_ride}
               onPress={() => void act("offline", () => supabase!.rpc("go_offline"))} />
           </View>
-          <View style={{ marginTop: space.lg, padding: space.md, borderRadius: radius.md, backgroundColor: c.surface }}>
-            <Text style={[type.small, { color: c.textMuted }]}>{t.ondemand.pushNote}</Text>
-          </View>
+          <BackgroundCard />
         </>
       )}
     </Screen>
+  );
+}
+
+// Whether requests reach the rider while they use other apps: on in the installed app once they allow
+// location "all the time"; in Expo Go they keep Sojona open.
+function BackgroundCard() {
+  const c = useColors();
+  const { t } = useI18n();
+  const { inBackground, enableBackground } = usePresence();
+  const [available, setAvailable] = useState<boolean | null>(null);
+  const [permission, setPermission] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    void (async () => {
+      setAvailable(await backgroundAvailable());
+      setPermission(await backgroundPermission());
+    })();
+  }, [inBackground]);
+  if (available === null) return null;
+
+  const box = { marginTop: space.lg, padding: space.md, borderRadius: radius.md, backgroundColor: inBackground ? c.successSoft : c.surface };
+  if (!available) return <View style={box}><Text style={[type.small, { color: c.textMuted }]}>{t.presence.bgNeedsApp}</Text></View>;
+  if (inBackground) return <View style={box}><Text style={[type.small, { color: c.success, fontWeight: "600" }]}>{t.presence.bgOn}</Text></View>;
+  return (
+    <View style={box}>
+      <Text style={[type.subheading, { color: c.text }]}>{t.presence.bgTitle}</Text>
+      <Text style={[type.small, { color: c.textSoft, marginTop: space.xs, marginBottom: space.md }]}>
+        {permission === "denied" ? t.presence.bgDenied : t.presence.bgBody}
+      </Text>
+      <Button label={t.presence.bgButton} loading={asking}
+        onPress={async () => {
+          // Once refused, Android only lets the person change it in Settings.
+          if (permission === "denied") return void Linking.openSettings();
+          setAsking(true);
+          await enableBackground();
+          setPermission(await backgroundPermission());
+          setAsking(false);
+        }} />
+    </View>
   );
 }
