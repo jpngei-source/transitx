@@ -35,6 +35,7 @@ const n = (count: number | undefined, word: string) => `${count ?? 1} ${word}${c
 
 const enHelp: Record<string, string> = {
   mechanic: "A mechanic", spare_parts: "Spare parts", towing: "Towing", tyre_repair: "Tyre repair", fuel: "Fuel", hospital: "A hospital", ambulance: "An ambulance",
+  auto_electrician: "An auto electrician",
 };
 
 const enRules: Record<AbuseRule, string> = {
@@ -965,11 +966,15 @@ export const en = {
   },
   roadHelp: {
     title: "Road help",
-    homeRow: "Trouble on the road?",
-    homeRowHint: "Mechanic, towing, fuel, hospital or ambulance near you",
+    homeRow: "Road help & places to stop",
+    homeRowHint: "Mechanic, petrol, hospital, lodging, hotels, food and more near you",
     categories: {
       mechanic: "Mechanic", spare_parts: "Spare parts", towing: "Towing", tyre_repair: "Tyre repair",
-      fuel: "Fuel station", hospital: "Hospital or clinic", ambulance: "Ambulance",
+      fuel: "Petrol station", hospital: "Hospital or clinic", ambulance: "Ambulance",
+      auto_electrician: "Batteries & auto electrician", car_wash: "Car wash", parking: "Secure parking",
+      pharmacy: "Pharmacy / chemist", police: "Police station",
+      lodging: "Lodging & guest house", hotel: "Hotel", restaurant: "Food & restaurant", rest_stop: "Rest stop & washrooms",
+      money: "M-Pesa agent & ATM", shop: "Shop & supermarket",
     } as Record<string, string>,
     all: "All",
     emergencyTitle: "Emergency numbers, free to call",
@@ -995,7 +1000,7 @@ export const en = {
     call: "Call",
     directions: "Directions",
     listYours: "List your business on Road help",
-    listYoursHint: "Garages, spare parts, towing, fuel and hospitals: be found by people stuck nearby",
+    listYoursHint: "Garages, petrol stations, hospitals, lodgings, hotels, eateries and more: be found by travellers nearby",
     businessTitle: "Your Road help listings",
     businessIntro: (fee: string) =>
       `Be found by people who break down or have an accident near you. A listing costs ${fee} a month from your Sojona wallet. While it's paid you're listed even when you're offline. Go online and people see where you are right now.`,

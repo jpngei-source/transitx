@@ -3,6 +3,7 @@ import type { AbuseRule, CargoType, NoticeData, Strings, TripText, VehicleClass 
 
 const swHelp: Record<string, string> = {
   mechanic: "fundi wa magari", spare_parts: "vipuri", towing: "gari la kuvuta", tyre_repair: "fundi wa tairi", fuel: "mafuta", hospital: "hospitali", ambulance: "ambulensi",
+  auto_electrician: "fundi umeme wa gari",
 };
 
 // Tarehe na saa kwa saa za Kenya, kama formatKenyaDateTime katika lib/rides.
@@ -942,11 +943,15 @@ export const sw: Strings = {
   },
   roadHelp: {
     title: "Msaada barabarani",
-    homeRow: "Shida barabarani?",
-    homeRowHint: "Fundi, kuvuta gari, mafuta, hospitali au ambulensi karibu nawe",
+    homeRow: "Msaada barabarani na vituo",
+    homeRowHint: "Fundi, petroli, hospitali, lodging, hoteli, chakula na zaidi karibu nawe",
     categories: {
       mechanic: "Fundi wa magari", spare_parts: "Vipuri", towing: "Kuvuta gari", tyre_repair: "Kurekebisha tairi",
-      fuel: "Kituo cha mafuta", hospital: "Hospitali au kliniki", ambulance: "Ambulensi",
+      fuel: "Kituo cha petroli", hospital: "Hospitali au kliniki", ambulance: "Ambulensi",
+      auto_electrician: "Betri na fundi umeme wa gari", car_wash: "Kuosha magari", parking: "Maegesho salama",
+      pharmacy: "Duka la dawa", police: "Kituo cha polisi",
+      lodging: "Lodging na nyumba za wageni", hotel: "Hoteli", restaurant: "Chakula na mkahawa", rest_stop: "Mahali pa kupumzika na vyoo",
+      money: "Wakala wa M-Pesa na ATM", shop: "Duka na supamaketi",
     } as Record<string, string>,
     all: "Zote",
     emergencyTitle: "Nambari za dharura, kupiga ni bure",
@@ -972,7 +977,7 @@ export const sw: Strings = {
     call: "Piga simu",
     directions: "Njia",
     listYours: "Orodhesha biashara yako kwenye Msaada barabarani",
-    listYoursHint: "Gereji, vipuri, kuvuta gari, mafuta na hospitali: patikana na watu waliokwama karibu",
+    listYoursHint: "Gereji, vituo vya petroli, hospitali, lodging, hoteli, mikahawa na zaidi: patikana na wasafiri walio karibu",
     businessTitle: "Biashara zako kwenye Msaada barabarani",
     businessIntro: (fee: string) =>
       `Patikana na watu ambao gari limeharibika au wamepata ajali karibu nawe. Kuorodheshwa ni ${fee} kwa mwezi kutoka pochi yako ya Sojona. Ukishalipa unaonekana hata ukiwa nje ya mtandao. Ingia mtandaoni na watu wataona ulipo sasa hivi.`,

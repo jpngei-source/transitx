@@ -35,3 +35,13 @@ James added the other direction: a person in trouble can post "I need help" (kin
 - `request_road_help` opens one request per person for 3 hours and messages up to 20 businesses of that kind within 30 km, paid or not. `road_help_requests_near` lists open requests near a business's listings.
 - `offer_road_help` lets a business offer; a business that would have to pay is told to top up first. The person sees the offers (`my_road_help_request`) and picks one with `accept_road_help_offer`.
 - On the match both sides pay together or neither does: the person pays the contacts fee (KSh 20) unless contacts are already open for them today, and that payment opens directory contacts for 24 hours; a business with a paid listing pays nothing, one without pays the same KSh 20 (charge kind `match`). Then each side sees the other's number. Fee income shows `road_help_match` as its own line.
+
+## Update 2026-12-11: places travellers need
+
+James: "you forgot lodgings, hotels, petrol stations and anything a traveller may need." The directory
+now lists, besides breakdown and medical help: batteries and auto electricians, car wash, secure
+parking (long-distance lorry drivers), pharmacies and chemists, police stations, lodgings and guest
+houses, hotels, food and restaurants, rest stops with washrooms, M-Pesa agents and ATMs, and shops.
+"Fuel station" is now "Petrol station". Kinds live in `road_help_listing_kind()` (database) and
+`ROAD_HELP_CATEGORIES` (app). "Ask for help" stays for urgent vehicle and medical help plus auto
+electricians (`road_help_request_kind()`); travellers simply call a hotel or a chemist. Fees unchanged.
