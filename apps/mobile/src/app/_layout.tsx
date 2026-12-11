@@ -40,6 +40,7 @@ function RootStack() {
       <Stack.Screen name="ride/[id]" options={{ title: t.ondemand.title }} />
       <Stack.Screen name="drive/online" options={{ title: t.ondemand.drive }} />
       <Stack.Screen name="wallet" options={{ title: t.wallet.title }} />
+      <Stack.Screen name="account-delete" options={{ title: t.account.del.title }} />
       <Stack.Screen name="standing" options={{ title: t.standing.title }} />
       <Stack.Screen name="quotes/[id]" options={{ title: t.quotes.title }} />
       <Stack.Screen name="quote-chat/[quote]" options={{ title: t.quotes.chat }} />

@@ -49,6 +49,8 @@ type AuthState = {
   verifyCode: (channel: CodeChannel, destination: string, code: string) => Promise<void>;
   updateProfile: (changes: Partial<Pick<Profile, "display_name" | "current_mode" | "preferred_language">>) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Permanently deletes the account (Google Play requirement). Throws with the server's message. */
+  deleteAccount: (confirm: string) => Promise<void>;
   /** Travel or Drive & Earn. Saved to the profile when signed in. */
   mode: AppMode;
   setMode: (m: AppMode) => Promise<void>;
@@ -163,6 +165,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await requireClient().rpc("go_offline");
         await forgetThisPhone();
         await requireClient().auth.signOut();
+        setSession(null);
+        setProfile(null);
+        setBadge(null);
+      },
+      deleteAccount: async (confirm: string) => {
+        const client = requireClient();
+        const uid = session?.user.id;
+        if (!uid) throw new Error("Sign in first");
+        await stopOnlineInBackground();
+        // ID photos first: only the owner may remove their files, so the app does it while signed in.
+        const bucket = client.storage.from("verification-documents");
+        const { data: folders } = await bucket.list(uid, { limit: 1000 });
+        for (const f of folders ?? []) {
+          const { data: files } = await bucket.list(`${uid}/${f.name}`, { limit: 1000 });
+          const paths = (files ?? []).map((x) => `${uid}/${f.name}/${x.name}`);
+          if (paths.length) await bucket.remove(paths);
+        }
+        const { error } = await client.rpc("delete_my_account", { p_confirm: confirm });
+        if (error) throw new Error(error.message);
+        // The server already ended every session; this clears the one stored on this phone.
+        await client.auth.signOut({ scope: "local" }).catch(() => undefined);
         setSession(null);
         setProfile(null);
         setBadge(null);

@@ -26,8 +26,11 @@ const SUPABASE_STUB = `
     phone text,
     raw_user_meta_data jsonb not null default '{}'::jsonb,
     email_confirmed_at timestamptz,
-    phone_confirmed_at timestamptz
+    phone_confirmed_at timestamptz,
+    banned_until timestamptz
   );
+  create table auth.identities (id uuid primary key default gen_random_uuid(), user_id uuid not null);
+  create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null);
   create function auth.uid() returns uuid language sql stable as $$
     select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
   $$;
