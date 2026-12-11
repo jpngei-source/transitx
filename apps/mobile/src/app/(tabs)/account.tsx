@@ -114,6 +114,11 @@ export default function Account() {
           <Button variant="quiet" label={t.account.signOut} onPress={() => void signOut()} />
         </View>
       ) : null}
+      {session ? (
+        <View style={{ marginTop: space.lg }}>
+          <Row icon="trash-outline" label={t.account.deleteAccount} hint={t.account.deleteHint} onPress={() => router.push("/account-delete")} />
+        </View>
+      ) : null}
     </Screen>
   );
 }
