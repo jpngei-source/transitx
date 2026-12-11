@@ -74,7 +74,17 @@
           "defaultChannel": "default"
         }
       ],
-      "expo-task-manager"
+      "expo-task-manager",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": false,
+            "enableShrinkResourcesInReleaseBuilds": false,
+            "extraProguardRules": "# WorkManager (used by expo-notifications, expo-task-manager and Firebase) builds its Room\n# database by reflection at app start; R8 must not strip or rename the generated classes.\n-keep class * extends androidx.room.RoomDatabase { *; }\n-keep class androidx.work.** { *; }\n-keep class androidx.room.** { *; }\n-dontwarn androidx.work.**"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false
