@@ -39,53 +39,71 @@ describe("pilot: first top-up bonus, promo codes and quick start for drivers", (
     await db.query(`insert into public.platform_admins (user_id, role) values ($1, 'admin')`, [admin]);
   });
 
-  test("the first top-up is matched shilling for shilling, up to KSh 100, once", async () => {
-    const mine = await asUser(db, amina, () => one<{ amount_minor: string; unlocked: boolean; unlock_topup_minor: string }>(db,
+  test("the first two top-ups are each doubled in full; the third gets nothing", async () => {
+    const mine = await asUser(db, amina, () => one<{ amount_minor: string; unlocked: boolean; unlock_topup_minor: string; topups_left: number; topups_total: number }>(db,
       `select * from public.my_signup_bonus()`));
-    assert.deepEqual([Number(mine.amount_minor), mine.unlocked, Number(mine.unlock_topup_minor)], [10000, false, 1000]);
+    assert.deepEqual([Number(mine.amount_minor), mine.unlocked, Number(mine.unlock_topup_minor), mine.topups_left, mine.topups_total],
+      [25000000, false, 1000, 2, 2]);
     assert.equal(await balance(db, amina), 0, "nothing to spend before a top-up");
 
     await topUp(db, amina, 10, "failed");
-    assert.equal(await balance(db, amina), 0, "a failed top-up unlocks nothing");
+    assert.equal(await balance(db, amina), 0, "a failed top-up doubles nothing");
 
     await topUp(db, amina, 10);
     assert.equal(await balance(db, amina), 2000, "KSh 10 top-up plus KSh 10 extra");
+    const left = await asUser(db, amina, () => one<{ topups_left: number; unlocked: boolean }>(db, `select * from public.my_signup_bonus()`));
+    assert.deepEqual([left.topups_left, left.unlocked], [1, false]);
+
+    await topUp(db, amina, 5000);
+    assert.equal(await balance(db, amina), 2000 + 1000000, "KSh 5,000 plus KSh 5,000 extra: no KSh 100 limit any more");
     const entries = await rows<{ kind: string; amount_minor: string; description: string }>(db,
-      `select kind, amount_minor, description from public.wallet_entries where user_id = $1`, [amina]);
-    assert.deepEqual(entries.map((e) => [e.kind, Number(e.amount_minor)]).sort(), [["bonus", 1000], ["topup", 1000]]);
-    assert.equal(entries.find((e) => e.kind === "bonus")!.description, "First top-up bonus");
+      `select kind, amount_minor, description from public.wallet_entries where user_id = $1 and kind = 'bonus' order by created_at`, [amina]);
+    assert.deepEqual(entries.map((e) => [Number(e.amount_minor), e.description]),
+      [[1000, "Top-up bonus (1 of 2)"], [500000, "Top-up bonus (2 of 2)"]]);
 
     await topUp(db, amina, 50);
-    assert.equal(await balance(db, amina), 7000, "only the first top-up is matched");
+    assert.equal(await balance(db, amina), 1002000 + 5000, "the third top-up isn't doubled");
+    const done = await asUser(db, amina, () => one<{ topups_left: number; unlocked: boolean }>(db, `select * from public.my_signup_bonus()`));
+    assert.deepEqual([done.topups_left, done.unlocked], [0, true]);
   });
 
-  test("a provider's KSh 50 gets KSh 50 extra; KSh 200 gets the KSh 100 limit", async () => {
+  test("the biggest top-up (KSh 250,000) is doubled too, and a top-up is never matched twice", async () => {
+    const id = await topUp(db, brian, 250000);
+    assert.equal(await balance(db, brian), 50000000, "KSh 250,000 plus KSh 250,000 extra");
+    await db.query(`select public.unlock_signup_bonus($1, $2)`, [brian, id]);
+    assert.equal(await balance(db, brian), 50000000, "calling it again for the same top-up adds nothing");
     await topUp(db, rider, 50);
-    assert.equal(await balance(db, rider), 10000, "KSh 50 plus KSh 50 extra");
-    await topUp(db, brian, 200);
-    assert.equal(await balance(db, brian), 30000, "KSh 200 plus at most KSh 100 extra");
+    assert.equal(await balance(db, rider), 10000, "a provider's KSh 50 plus KSh 50 extra");
   });
 
-  test("a first top-up below the qualifying amount isn't matched; the first one that qualifies is", async () => {
+  test("a top-up below the qualifying amount isn't doubled and doesn't use up a turn", async () => {
     const small = await createAuthUser(db, { name: "Small Topper" });
     await asUser(db, owner, () => db.query(`select public.set_launch_settings(null, null, 5000)`));
     await topUp(db, small, 20);
     assert.equal(await balance(db, small), 2000);
     await topUp(db, small, 60);
-    assert.equal(await balance(db, small), 2000 + 6000 + 6000);
+    await topUp(db, small, 70);
+    assert.equal(await balance(db, small), 2000 + 12000 + 14000, "both qualifying top-ups doubled");
     await asUser(db, owner, () => db.query(`select public.set_launch_settings(null, null, 1000)`));
   });
 
   test("only the owner changes pilot settings, and it is audited", async () => {
     await assert.rejects(asUser(db, admin, () => db.query(`select public.set_launch_settings(false, null, null)`)), /Only the platform owner/);
     await assert.rejects(asUser(db, owner, () => db.query(`select public.set_launch_settings(null, 2050, null)`)), /whole shillings/);
-    await asUser(db, owner, () => db.query(`select public.set_launch_settings(null, 3000, null)`));
+    await assert.rejects(asUser(db, owner, () => db.query(`select public.set_launch_settings(null, 25000100, null)`)), /KSh 250,000/);
+    await assert.rejects(asUser(db, owner, () => db.query(`select public.set_launch_settings(null, null, null, 0)`)), /from 1 to 10/);
+    await asUser(db, owner, () => db.query(`select public.set_launch_settings(null, 3000, null, 1)`));
     const late = await createAuthUser(db, { name: "Late" });
-    assert.equal(Number((await one<{ a: string }>(db, `select amount_minor a from public.signup_bonuses where user_id = $1`, [late])).a), 3000);
+    const lateRow = await one<{ a: string; n: number }>(db, `select amount_minor a, topups_to_match n from public.signup_bonuses where user_id = $1`, [late]);
+    assert.deepEqual([Number(lateRow.a), lateRow.n], [3000, 1], "a person's offer is fixed when they join");
+    await topUp(db, late, 100);
+    assert.equal(await balance(db, late), 10000 + 3000, "limited to KSh 30 under that setting");
+    assert.equal((await one<{ d: string }>(db, `select description d from public.wallet_entries where user_id = $1 and kind = 'bonus'`, [late])).d,
+      "First top-up bonus");
     await asUser(db, owner, () => db.query(`select public.set_launch_settings(null, 0, null)`));
     const none = await createAuthUser(db, { name: "None" });
     assert.equal((await rows(db, `select 1 from public.signup_bonuses where user_id = $1`, [none])).length, 0, "KSh 0 means no bonus");
-    await asUser(db, owner, () => db.query(`select public.set_launch_settings(null, 10000, null)`));
+    await asUser(db, owner, () => db.query(`select public.set_launch_settings(null, 25000000, null, 2)`));
     const audit = await rows(db, `select 1 from public.audit_log where action = 'pilot.settings_changed'`);
     assert.equal(audit.length, 5);
   });

@@ -717,8 +717,13 @@ export const en = {
     history: "History",
     noHistory: "No activity yet",
     noHistoryHint: "Top-ups, fees and refunds will show here with a reference.",
-    kinds: { topup: "Top-up", connection_fee: "Sojona fee", fee_refund: "Fee returned", adjustment: "Correction", bonus: "First top-up bonus", promo: "Promo code" },
-    bonusLocked: (amount: string, unlock: string) => `First top-up bonus: we double your first top-up, up to ${amount} extra. Top up ${unlock} and get ${unlock} more, or top up ${amount} and get ${amount} more.`,
+    kinds: { topup: "Top-up", connection_fee: "Sojona fee", fee_refund: "Fee returned", adjustment: "Correction", bonus: "Top-up bonus", promo: "Promo code" },
+    bonusLocked: (left: number, total: number, max: string) =>
+      left >= total && total === 2
+        ? `Top-up bonus: we double your first 2 top-ups. Top up KSh 500 and get KSh 500 more, on any amount up to ${max}.`
+        : left === 1
+          ? `Top-up bonus: your next top-up is doubled. Top up KSh 500 and get KSh 500 more, on any amount up to ${max}.`
+          : `Top-up bonus: your next ${left} top-ups are doubled, on any amount up to ${max} each.`,
     promoTitle: "Promo code",
     promoLabel: "Have a promo code? Enter it here",
     promoButton: "Add to wallet",

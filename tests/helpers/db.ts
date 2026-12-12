@@ -46,10 +46,11 @@ const SUPABASE_STUB = `
  * the welcome bonus) are switched off unless { pilot: true } is passed, so the other tests check the
  * full rules and exact balances.
  */
-export async function freshDb(opts: { pilot?: boolean } = {}): Promise<PGlite> {
+export async function freshDb(opts: { pilot?: boolean; before?: string } = {}): Promise<PGlite> {
   const db = new PGlite({ extensions: { postgis, btree_gist } });
   await db.exec(SUPABASE_STUB);
-  const files = readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith(".sql") && !f.includes("storage")).sort();
+  const files = readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith(".sql") && !f.includes("storage")).sort()
+    .filter((f) => !opts.before || f < opts.before);
   for (const f of files) {
     try {
       await db.exec(readFileSync(join(MIGRATIONS_DIR, f), "utf8"));
@@ -59,6 +60,13 @@ export async function freshDb(opts: { pilot?: boolean } = {}): Promise<PGlite> {
   }
   if (!opts.pilot) await db.exec(`update public.launch_settings set pilot_quick_start = false, signup_bonus_minor = 0`);
   return db;
+}
+
+/** Applies one migration (by file name prefix) to a database built with { before }, to test upgrades. */
+export async function applyMigration(db: PGlite, prefix: string): Promise<void> {
+  const f = readdirSync(MIGRATIONS_DIR).find((n) => n.startsWith(prefix) && n.endsWith(".sql"));
+  if (!f) throw new Error(`No migration ${prefix}`);
+  await db.exec(readFileSync(join(MIGRATIONS_DIR, f), "utf8"));
 }
 
 /** Creates an auth user (as the Auth service would) and returns its id. */

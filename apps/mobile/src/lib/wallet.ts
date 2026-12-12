@@ -127,14 +127,15 @@ export function cleanMpesaCode(input: string): string | null {
   return /^[A-Z0-9]{10}$/.test(code) ? code : null;
 }
 
-export type SignupBonus = { amount_minor: number; unlocked: boolean; unlock_topup_minor: number };
+export type SignupBonus = { amount_minor: number; unlocked: boolean; unlock_topup_minor: number; topups_left: number; topups_total: number };
 
-/** The welcome bonus: locked until the first qualifying top-up, then added to the wallet once. */
+/** The top-up bonus: the first few qualifying top-ups (two today) are each doubled. */
 export async function mySignupBonus(): Promise<SignupBonus | null> {
   if (!supabase) return null;
   const { data } = await supabase.rpc("my_signup_bonus");
   const row = (data as SignupBonus[] | null)?.[0];
-  return row ? { ...row, amount_minor: Number(row.amount_minor), unlock_topup_minor: Number(row.unlock_topup_minor) } : null;
+  return row ? { ...row, amount_minor: Number(row.amount_minor), unlock_topup_minor: Number(row.unlock_topup_minor),
+    topups_left: Number(row.topups_left ?? 0), topups_total: Number(row.topups_total ?? 1) } : null;
 }
 
 export type PromoResult = { ok: boolean; message: string | null; amount_minor: number; balance_minor: number };
