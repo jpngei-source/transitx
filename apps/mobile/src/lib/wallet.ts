@@ -19,7 +19,7 @@ export type Wallet = {
 
 export type WalletEntry = {
   id: string;
-  kind: "topup" | "connection_fee" | "fee_refund" | "adjustment" | "bonus" | "promo";
+  kind: "topup" | "connection_fee" | "fee_refund" | "adjustment" | "bonus" | "promo" | "referral";
   amount_minor: number;
   balance_after: number;
   reference: string;
