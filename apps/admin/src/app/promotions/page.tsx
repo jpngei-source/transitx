@@ -6,7 +6,7 @@ import { formatDateTime } from "@/lib/format";
 import { useAdmin } from "@/components/AdminGate";
 import { Empty, PageHead } from "@/components/Page";
 
-type Settings = { pilot_quick_start: boolean; signup_bonus_minor: number; bonus_unlock_topup_minor: number };
+type Settings = { pilot_quick_start: boolean; signup_bonus_minor: number; bonus_unlock_topup_minor: number; bonus_topups: number };
 type Code = {
   id: string; code: string; amount_minor: number; max_redemptions: number | null; redemptions: number; credited_minor: number;
   expires_at: string | null; active: boolean; note: string | null; created_at: string;
@@ -24,7 +24,7 @@ export default function Promotions() {
   const admin = useAdmin();
   const isOwner = admin.role === "platform_owner";
   const [settings, setSettings] = useState<Settings | null>(null);
-  const [bonusForm, setBonusForm] = useState({ bonus: "", unlock: "" });
+  const [bonusForm, setBonusForm] = useState({ bonus: "", unlock: "", topups: "" });
   const [codes, setCodes] = useState<Code[] | null>(null);
   const [form, setForm] = useState({ code: "", amount: "", uses: "", expires: "", note: "" });
   const [busy, setBusy] = useState<string | null>(null);
@@ -34,13 +34,13 @@ export default function Promotions() {
 
   const load = useCallback(async () => {
     const [s, c] = await Promise.all([
-      supabase!.from("launch_settings").select("pilot_quick_start, signup_bonus_minor, bonus_unlock_topup_minor").eq("id", 1).single(),
+      supabase!.from("launch_settings").select("pilot_quick_start, signup_bonus_minor, bonus_unlock_topup_minor, bonus_topups").eq("id", 1).single(),
       supabase!.rpc("promo_code_list"),
     ]);
     if (s.error || c.error) return setError((s.error ?? c.error)!.message);
     const st = s.data as Settings;
     setSettings((prev) => {
-      if (!prev) setBonusForm({ bonus: String(Number(st.signup_bonus_minor) / 100), unlock: String(Number(st.bonus_unlock_topup_minor) / 100) });
+      if (!prev) setBonusForm({ bonus: String(Number(st.signup_bonus_minor) / 100), unlock: String(Number(st.bonus_unlock_topup_minor) / 100), topups: String(st.bonus_topups) });
       return st;
     });
     setCodes(c.data as Code[]);
@@ -62,9 +62,12 @@ export default function Promotions() {
   const saveBonus = () => {
     const bonus = toMinor(bonusForm.bonus);
     const unlock = toMinor(bonusForm.unlock);
+    const topups = Number(bonusForm.topups.trim());
     if (bonus === null || unlock === null) return setError("Enter whole shillings for the limit and the smallest top-up that counts.");
-    void run("bonus", () => supabase!.rpc("set_launch_settings", { p_pilot_quick_start: null, p_signup_bonus_minor: bonus, p_bonus_unlock_topup_minor: unlock }),
-      bonus === 0 ? "First top-up bonus switched off for new sign-ups." : `New sign-ups get their first top-up doubled, up to ${ksh(bonus)} extra (from a top-up of ${ksh(unlock)}).`);
+    if (!Number.isInteger(topups) || topups < 1 || topups > 10) return setError("Enter how many top-ups are doubled, from 1 to 10.");
+    void run("bonus", () => supabase!.rpc("set_launch_settings", { p_pilot_quick_start: null, p_signup_bonus_minor: bonus, p_bonus_unlock_topup_minor: unlock, p_bonus_topups: topups }),
+      bonus === 0 ? "Top-up bonus switched off for new sign-ups."
+        : `New sign-ups get their first ${topups === 1 ? "top-up" : `${topups} top-ups`} doubled, up to ${ksh(bonus)} extra each (from a top-up of ${ksh(unlock)}).`);
   };
 
   const setQuickStart = (on: boolean) =>
@@ -93,7 +96,7 @@ export default function Promotions() {
   return (
     <>
       <PageHead title="Pilot & promotions"
-        intro="Quick start for drivers, the first top-up bonus, and promo codes that add money to a person's wallet. Wallet money pays Sojona fees only and can't be withdrawn." />
+        intro="Quick start for drivers, the top-up bonus, and promo codes that add money to a person's wallet. Wallet money pays Sojona fees only and can't be withdrawn." />
       {error ? <p className="error">{error}</p> : null}
       {done ? <p className="success">{done}</p> : null}
 
@@ -119,20 +122,24 @@ export default function Promotions() {
             ) : null}
           </section>
 
-          <section className="card" aria-label="First top-up bonus">
-            <strong>First top-up bonus</strong>
+          <section className="card" aria-label="Top-up bonus">
+            <strong>Top-up bonus</strong>
             <p className="muted small" style={{ marginTop: 8 }}>
-              A person&apos;s first top-up is doubled, up to the limit below. With a KSh 100 limit: top up KSh 10, get KSh 10 extra; top up
-              KSh 50, get KSh 50 extra; top up KSh 200, get KSh 100 extra. Later top-ups get nothing extra. A new limit applies to people
-              who join after you change it. Set the limit to 0 to stop the bonus.
+              A person&apos;s first top-ups (how many is set below) are each doubled, up to the limit below. With the KSh 250,000 limit
+              every top-up allowed is doubled in full: top up KSh 500, get KSh 500 extra. Later top-ups get nothing extra. Changes apply
+              to people who join after you make them. Set the limit to 0 to stop the bonus.
             </p>
             <div className="row" style={{ marginTop: 12 }}>
-              <label className="small">Most it adds (KSh){" "}
-                <input aria-label="Most the bonus adds, in shillings" value={bonusForm.bonus} disabled={!isOwner} inputMode="numeric" style={{ width: 90 }}
+              <label className="small">Most it adds per top-up (KSh){" "}
+                <input aria-label="Most the bonus adds, in shillings" value={bonusForm.bonus} disabled={!isOwner} inputMode="numeric" style={{ width: 110 }}
                   onChange={(e) => setBonusForm((f) => ({ ...f, bonus: e.target.value }))} />
               </label>
-              <label className="small">Smallest first top-up that counts (KSh){" "}
-                <input aria-label="Smallest first top-up that is matched, in shillings" value={bonusForm.unlock} disabled={!isOwner} inputMode="numeric"
+              <label className="small">Top-ups doubled{" "}
+                <input aria-label="How many top-ups are doubled" value={bonusForm.topups} disabled={!isOwner} inputMode="numeric" style={{ width: 50 }}
+                  onChange={(e) => setBonusForm((f) => ({ ...f, topups: e.target.value }))} />
+              </label>
+              <label className="small">Smallest top-up that counts (KSh){" "}
+                <input aria-label="Smallest top-up that is doubled, in shillings" value={bonusForm.unlock} disabled={!isOwner} inputMode="numeric"
                   style={{ width: 90 }} onChange={(e) => setBonusForm((f) => ({ ...f, unlock: e.target.value }))} />
               </label>
               {isOwner ? <button className="btn" disabled={busy !== null} onClick={saveBonus}>{busy === "bonus" ? "Saving…" : "Save"}</button> : null}

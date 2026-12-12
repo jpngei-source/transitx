@@ -696,8 +696,13 @@ export const sw: Strings = {
     history: "Historia",
     noHistory: "Bado hakuna shughuli",
     noHistoryHint: "Malipo, ada na marejesho yataonekana hapa pamoja na nambari ya kumbukumbu.",
-    kinds: { topup: "Kuongeza salio", connection_fee: "Ada ya Sojona", fee_refund: "Ada imerudishwa", adjustment: "Marekebisho", bonus: "Zawadi ya salio la kwanza", promo: "Msimbo wa ofa" },
-    bonusLocked: (amount: string, unlock: string) => `Zawadi ya salio la kwanza: tunaongeza mara mbili salio lako la kwanza, hadi ${amount} zaidi. Ongeza ${unlock} upate ${unlock} zaidi, au ongeza ${amount} upate ${amount} zaidi.`,
+    kinds: { topup: "Kuongeza salio", connection_fee: "Ada ya Sojona", fee_refund: "Ada imerudishwa", adjustment: "Marekebisho", bonus: "Zawadi ya kuongeza salio", promo: "Msimbo wa ofa" },
+    bonusLocked: (left: number, total: number, max: string) =>
+      left >= total && total === 2
+        ? `Zawadi ya kuongeza salio: tunaongeza mara mbili salio lako mara 2 za kwanza. Ongeza KSh 500 upate KSh 500 zaidi, kiasi chochote hadi ${max}.`
+        : left === 1
+          ? `Zawadi ya kuongeza salio: salio utakaloongeza linalofuata litaongezwa mara mbili. Ongeza KSh 500 upate KSh 500 zaidi, kiasi chochote hadi ${max}.`
+          : `Zawadi ya kuongeza salio: mara ${left} zinazofuata utakapoongeza salio zitaongezwa mara mbili, hadi ${max} kila mara.`,
     promoTitle: "Msimbo wa ofa",
     promoLabel: "Una msimbo wa ofa? Uandike hapa",
     promoButton: "Weka kwenye pochi",

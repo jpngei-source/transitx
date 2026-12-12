@@ -185,9 +185,9 @@ export default function WalletScreen() {
       {!wallet.fees_enabled ? (
         <View style={{ marginTop: space.md }}><Notice>{t.wallet.freePeriod}</Notice></View>
       ) : null}
-      {bonus && !bonus.unlocked ? (
+      {bonus && !bonus.unlocked && bonus.topups_left > 0 ? (
         <View style={{ marginTop: space.md }}>
-          <Notice>{t.wallet.bonusLocked(formatMoney(bonus.amount_minor, wallet.currency), formatMoney(bonus.unlock_topup_minor, wallet.currency))}</Notice>
+          <Notice>{t.wallet.bonusLocked(bonus.topups_left, bonus.topups_total, formatMoney(bonus.amount_minor, wallet.currency))}</Notice>
         </View>
       ) : null}
 
