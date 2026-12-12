@@ -6,7 +6,9 @@ import { formatDateTime } from "@/lib/format";
 import { useAdmin } from "@/components/AdminGate";
 import { Empty, PageHead } from "@/components/Page";
 
-type Settings = { pilot_quick_start: boolean; signup_bonus_minor: number; bonus_unlock_topup_minor: number; bonus_topups: number };
+type Settings = { pilot_quick_start: boolean; signup_bonus_minor: number; bonus_unlock_topup_minor: number; bonus_topups: number;
+  referral_reward_max_minor: number; download_url: string | null };
+type Inviter = { user_id: string; display_name: string; invite_code: string; joined: number; rewarded: number; earned_minor: number };
 type Code = {
   id: string; code: string; amount_minor: number; max_redemptions: number | null; redemptions: number; credited_minor: number;
   expires_at: string | null; active: boolean; note: string | null; created_at: string;
@@ -25,6 +27,8 @@ export default function Promotions() {
   const isOwner = admin.role === "platform_owner";
   const [settings, setSettings] = useState<Settings | null>(null);
   const [bonusForm, setBonusForm] = useState({ bonus: "", unlock: "", topups: "" });
+  const [inviteForm, setInviteForm] = useState({ reward: "", url: "" });
+  const [inviters, setInviters] = useState<Inviter[] | null>(null);
   const [codes, setCodes] = useState<Code[] | null>(null);
   const [form, setForm] = useState({ code: "", amount: "", uses: "", expires: "", note: "" });
   const [busy, setBusy] = useState<string | null>(null);
@@ -34,13 +38,16 @@ export default function Promotions() {
 
   const load = useCallback(async () => {
     const [s, c] = await Promise.all([
-      supabase!.from("launch_settings").select("pilot_quick_start, signup_bonus_minor, bonus_unlock_topup_minor, bonus_topups").eq("id", 1).single(),
+      supabase!.from("launch_settings").select("pilot_quick_start, signup_bonus_minor, bonus_unlock_topup_minor, bonus_topups, referral_reward_max_minor, download_url").eq("id", 1).single(),
       supabase!.rpc("promo_code_list"),
     ]);
+    const board = await supabase!.rpc("invite_leaderboard");
+    if (!board.error) setInviters(board.data as Inviter[]);
     if (s.error || c.error) return setError((s.error ?? c.error)!.message);
     const st = s.data as Settings;
     setSettings((prev) => {
       if (!prev) setBonusForm({ bonus: String(Number(st.signup_bonus_minor) / 100), unlock: String(Number(st.bonus_unlock_topup_minor) / 100), topups: String(st.bonus_topups) });
+      if (!prev) setInviteForm({ reward: String(Number(st.referral_reward_max_minor) / 100), url: st.download_url ?? "" });
       return st;
     });
     setCodes(c.data as Code[]);
@@ -68,6 +75,15 @@ export default function Promotions() {
     void run("bonus", () => supabase!.rpc("set_launch_settings", { p_pilot_quick_start: null, p_signup_bonus_minor: bonus, p_bonus_unlock_topup_minor: unlock, p_bonus_topups: topups }),
       bonus === 0 ? "Top-up bonus switched off for new sign-ups."
         : `New sign-ups get their first ${topups === 1 ? "top-up" : `${topups} top-ups`} doubled, up to ${ksh(bonus)} extra each (from a top-up of ${ksh(unlock)}).`);
+  };
+
+  const saveInvites = () => {
+    const reward = toMinor(inviteForm.reward);
+    const url = inviteForm.url.trim();
+    if (reward === null) return setError("Enter the invite reward in whole shillings.");
+    if (url && !url.startsWith("https://")) return setError("The download link must start with https://");
+    void run("invites", () => supabase!.rpc("set_invite_settings", { p_reward_max_minor: reward, p_download_url: url }),
+      reward === 0 ? "Invite rewards switched off." : `Inviters now get up to ${ksh(reward)} for each friend's first top-up.`);
   };
 
   const setQuickStart = (on: boolean) =>
@@ -144,6 +160,36 @@ export default function Promotions() {
               </label>
               {isOwner ? <button className="btn" disabled={busy !== null} onClick={saveBonus}>{busy === "bonus" ? "Saving…" : "Save"}</button> : null}
             </div>
+          </section>
+
+          <section className="card" aria-label="Invite friends">
+            <strong>Invite friends</strong>
+            <p className="muted small" style={{ marginTop: 8 }}>
+              Everyone has a personal invite code in the app (Account, Invite friends). When a friend enters it before their first top-up,
+              the inviter gets the same amount as that first top-up, up to the reward below, once per friend. Set it to 0 to stop rewards.
+              The download link goes into every shared invite. Expo links expire after about a month, so use a store page or a lasting link.
+            </p>
+            <div className="row" style={{ marginTop: 12 }}>
+              <label className="small">Most per friend (KSh){" "}
+                <input aria-label="Most an inviter gets per friend, in shillings" value={inviteForm.reward} disabled={!isOwner} inputMode="numeric"
+                  style={{ width: 90 }} onChange={(e) => setInviteForm((f) => ({ ...f, reward: e.target.value }))} />
+              </label>
+              <label className="small" style={{ flex: 1, minWidth: 260 }}>Download link{" "}
+                <input aria-label="Download link used in shared invites" value={inviteForm.url} disabled={!isOwner}
+                  style={{ width: "100%" }} placeholder="https://" onChange={(e) => setInviteForm((f) => ({ ...f, url: e.target.value }))} />
+              </label>
+              {isOwner ? <button className="btn" disabled={busy !== null} onClick={saveInvites}>{busy === "invites" ? "Saving…" : "Save"}</button> : null}
+            </div>
+            {inviters && inviters.length ? (
+              <table style={{ marginTop: 16 }}>
+                <thead><tr><th>Inviter</th><th>Code</th><th>Friends joined</th><th>Rewarded</th><th>Earned</th></tr></thead>
+                <tbody>
+                  {inviters.map((i) => (
+                    <tr key={i.user_id}><td>{i.display_name}</td><td>{i.invite_code}</td><td>{i.joined}</td><td>{i.rewarded}</td><td>{ksh(i.earned_minor)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : <p className="muted small" style={{ marginTop: 12 }}>No friends have joined with an invite yet.</p>}
           </section>
         </div>
       ) : null}

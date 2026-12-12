@@ -218,6 +218,23 @@ export const sw: Strings = {
     you: "Wewe",
     failed: "Haukutumwa. Angalia mtandao wako kisha ujaribu tena.",
   },
+  invite: {
+    title: "Alika marafiki",
+    lead: (reward: string) => `Shiriki msimbo wako. Rafiki akijiunga na kuongeza salio kwa mara ya kwanza, unapata kiasi hicho hicho kwenye pochi yako, hadi ${reward} kwa kila rafiki.`,
+    leadNoReward: "Shiriki msimbo wako ili marafiki wapate Sojona.",
+    yourCode: "Msimbo wako wa mwaliko",
+    holdToCopy: "Bonyeza na ushikilie kunakili",
+    share: "Shiriki mwaliko",
+    joined: "Marafiki waliojiunga",
+    earned: "Umepata",
+    how: (reward: string) => `Rafiki yako anaandika msimbo wako kwenye Pochi, kisanduku cha msimbo wa ofa au wa mwaliko, kabla ya kuongeza salio mara ya kwanza. Zawadi ni salio la kulipia ada za Sojona, hadi ${reward} kwa kila rafiki, na haziwezi kutolewa.`,
+    invitedBy: (name: string) => `Ulijiunga kwa mwaliko wa ${name}.`,
+    signIn: "Ingia upate msimbo wako wa mwaliko.",
+    message: (name: string, code: string, url: string | null) =>
+      `${name ? `${name} anakualika` : "Jiunge nami"} kwenye Sojona: boda, tuk-tuk, teksi, safari za pamoja, matatu na mizigo kwenye programu moja.` +
+      (url ? `\n\nPakua: ${url}` : "") +
+      `\n\nJisajili, kisha uandike msimbo wangu ${code} kwenye Pochi kabla ya kuongeza salio mara ya kwanza. Salio lako mara 2 za kwanza linaongezwa mara mbili.`,
+  },
   account: {
     title: "Akaunti",
     signedOutTitle: "Jiunge na Sojona",
@@ -230,6 +247,8 @@ export const sw: Strings = {
     contactsHint: "Watu wa kutumia ujumbe jambo likienda vibaya safarini",
     wallet: "Pochi",
     walletHint: (balance: string) => `Salio ${balance} · ongeza kwa M-Pesa`,
+    invite: "Alika marafiki",
+    inviteHint: (reward: string) => `Pata hadi ${reward} kwa kila rafiki anayejiunga`,
     standing: "Hali ya akaunti",
     standingHint: "Maonyo, vizuizi na rufaa",
     standingWarned: (count: number) => `Maonyo ${count} katika siku 90 zilizopita`,
@@ -696,7 +715,7 @@ export const sw: Strings = {
     history: "Historia",
     noHistory: "Bado hakuna shughuli",
     noHistoryHint: "Malipo, ada na marejesho yataonekana hapa pamoja na nambari ya kumbukumbu.",
-    kinds: { topup: "Kuongeza salio", connection_fee: "Ada ya Sojona", fee_refund: "Ada imerudishwa", adjustment: "Marekebisho", bonus: "Zawadi ya kuongeza salio", promo: "Msimbo wa ofa" },
+    kinds: { topup: "Kuongeza salio", connection_fee: "Ada ya Sojona", fee_refund: "Ada imerudishwa", adjustment: "Marekebisho", bonus: "Zawadi ya kuongeza salio", promo: "Msimbo wa ofa", referral: "Zawadi ya mwaliko" },
     bonusLocked: (left: number, total: number, max: string) =>
       left >= total && total === 2
         ? `Zawadi ya kuongeza salio: tunaongeza mara mbili salio lako mara 2 za kwanza. Ongeza KSh 500 upate KSh 500 zaidi, kiasi chochote hadi ${max}.`
@@ -704,7 +723,8 @@ export const sw: Strings = {
           ? `Zawadi ya kuongeza salio: salio utakaloongeza linalofuata litaongezwa mara mbili. Ongeza KSh 500 upate KSh 500 zaidi, kiasi chochote hadi ${max}.`
           : `Zawadi ya kuongeza salio: mara ${left} zinazofuata utakapoongeza salio zitaongezwa mara mbili, hadi ${max} kila mara.`,
     promoTitle: "Msimbo wa ofa",
-    promoLabel: "Una msimbo wa ofa? Uandike hapa",
+    promoLabel: "Una msimbo wa ofa au wa mwaliko? Uandike hapa",
+    inviteSaved: (name: string) => `Mwaliko wa ${name} umehifadhiwa. Ongeza salio upate zawadi yako, na ${name} atapata shukrani pia.`,
     promoButton: "Weka kwenye pochi",
     promoAdded: (amount: string) => `${amount} imewekwa kwenye pochi yako.`,
     after: (balance: string) => `salio ${balance}`,

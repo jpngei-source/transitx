@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import { Button, Card, ChipGroup, EmptyState, Field, Loading, Notice, Screen, SectionTitle } from "../components/ui";
+import { Button, Card, ChipGroup, EmptyState, Field, Loading, Notice, Row, Screen, SectionTitle } from "../components/ui";
 import { useAuth } from "../auth/AuthProvider";
 import { useI18n } from "../i18n";
 import { supabase } from "../lib/supabase";
@@ -144,7 +144,9 @@ export default function WalletScreen() {
       const r = await redeemPromo(promo);
       if (r.ok) {
         setPromo("");
-        setPromoMessage({ tone: "info", text: t.wallet.promoAdded(formatMoney(r.amount_minor, wallet.currency)) });
+        setPromoMessage({ tone: "info", text: r.amount_minor > 0
+          ? t.wallet.promoAdded(formatMoney(r.amount_minor, wallet.currency))
+          : t.wallet.inviteSaved(r.message || "") });
         void reload();
       } else {
         setPromoMessage({ tone: "danger", text: r.message || t.common.error });
@@ -203,6 +205,10 @@ export default function WalletScreen() {
       />
       {promoMessage ? <Notice tone={promoMessage.tone}>{promoMessage.text}</Notice> : null}
       <Button variant="secondary" label={t.wallet.promoButton} loading={promoBusy} disabled={!promo.trim()} onPress={() => void applyPromo()} />
+      <View style={{ marginTop: space.md }}>
+        <Row icon="gift-outline" label={t.account.invite} hint={t.account.inviteHint(formatMoney(2000, wallet.currency))}
+          onPress={() => router.push("/invite")} />
+      </View>
 
       <SectionTitle>{t.wallet.topUp}</SectionTitle>
       <ChipGroup<number>

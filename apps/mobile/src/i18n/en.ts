@@ -238,6 +238,23 @@ export const en = {
     you: "You",
     failed: "Not sent. Check your connection and try again.",
   },
+  invite: {
+    title: "Invite friends",
+    lead: (reward: string) => `Share your code. When a friend joins and makes their first top-up, you get the same amount in your wallet, up to ${reward} for each friend.`,
+    leadNoReward: "Share your code so friends can find Sojona.",
+    yourCode: "Your invite code",
+    holdToCopy: "Press and hold to copy",
+    share: "Share invite",
+    joined: "Friends joined",
+    earned: "Earned",
+    how: (reward: string) => `Your friend types your code in their Wallet, in the promo or invite code box, before their first top-up. Rewards are wallet credit for Sojona fees, up to ${reward} per friend, and can't be withdrawn.`,
+    invitedBy: (name: string) => `You joined with ${name}'s invite.`,
+    signIn: "Sign in to get your invite code.",
+    message: (name: string, code: string, url: string | null) =>
+      `${name ? `${name} invites you to` : "Join me on"} Sojona: boda, tuk-tuk, taxi, shared rides, matatu and cargo in one app.` +
+      (url ? `\n\nDownload: ${url}` : "") +
+      `\n\nSign up, then enter my code ${code} in Wallet before your first top-up. Your first 2 top-ups are doubled.`,
+  },
   account: {
     title: "Account",
     signedOutTitle: "Join Sojona",
@@ -250,6 +267,8 @@ export const en = {
     contactsHint: "People to text if something goes wrong on a trip",
     wallet: "Wallet",
     walletHint: (balance: string) => `Balance ${balance} · top up with M-Pesa`,
+    invite: "Invite friends",
+    inviteHint: (reward: string) => `Get up to ${reward} for each friend who joins`,
     standing: "Account standing",
     standingHint: "Warnings, restrictions and appeals",
     standingWarned: (count: number) => `${n(count, "warning")} in the last 90 days`,
@@ -717,7 +736,7 @@ export const en = {
     history: "History",
     noHistory: "No activity yet",
     noHistoryHint: "Top-ups, fees and refunds will show here with a reference.",
-    kinds: { topup: "Top-up", connection_fee: "Sojona fee", fee_refund: "Fee returned", adjustment: "Correction", bonus: "Top-up bonus", promo: "Promo code" },
+    kinds: { topup: "Top-up", connection_fee: "Sojona fee", fee_refund: "Fee returned", adjustment: "Correction", bonus: "Top-up bonus", promo: "Promo code", referral: "Invite reward" },
     bonusLocked: (left: number, total: number, max: string) =>
       left >= total && total === 2
         ? `Top-up bonus: we double your first 2 top-ups. Top up KSh 500 and get KSh 500 more, on any amount up to ${max}.`
@@ -725,7 +744,8 @@ export const en = {
           ? `Top-up bonus: your next top-up is doubled. Top up KSh 500 and get KSh 500 more, on any amount up to ${max}.`
           : `Top-up bonus: your next ${left} top-ups are doubled, on any amount up to ${max} each.`,
     promoTitle: "Promo code",
-    promoLabel: "Have a promo code? Enter it here",
+    promoLabel: "Have a promo or invite code? Enter it here",
+    inviteSaved: (name: string) => `Invite from ${name} saved. Top up to get your bonus, and ${name} gets a thank-you too.`,
     promoButton: "Add to wallet",
     promoAdded: (amount: string) => `${amount} added to your wallet.`,
     after: (balance: string) => `balance ${balance}`,
