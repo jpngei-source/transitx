@@ -9,13 +9,14 @@ import { ROAD_HELP_ICONS, type RoadHelpListing } from "../lib/roadHelp";
 import { useMapMode } from "../lib/mapMode";
 import { nativeMapsReady } from "../lib/mapsReady";
 import { MapModeSwitch } from "./MapModeSwitch";
+import { OsmMap, zoomForDelta } from "./OsmMap";
 import { radius, space, useColors } from "../theme/tokens";
 
 const USUAL = "#6B7280";
 
 /** Road help near the person: businesses online now at their live spot (in colour), others at their usual spot (grey). */
 export function RoadHelpMap(props: { center: Point; rows: RoadHelpListing[]; height?: number }) {
-  return nativeMapsReady ? <NativeRoadHelpMap {...props} /> : null;
+  return <NativeRoadHelpMap {...props} />;
 }
 
 function NativeRoadHelpMap({ center, rows, height = 280 }: { center: Point; rows: RoadHelpListing[]; height?: number }) {
@@ -30,7 +31,20 @@ function NativeRoadHelpMap({ center, rows, height = 280 }: { center: Point; rows
   }, [rows]);
   return (
     <View style={[styles.frame, { height, borderColor: c.border, marginBottom: space.lg }]}>
-      <MapView style={StyleSheet.absoluteFill} mapType={mode} showsUserLocation toolbarEnabled={false} accessibilityLabel={r.title}
+      {!nativeMapsReady ? (
+        <OsmMap center={center} zoom={zoomForDelta(span)} follow accessibilityLabel={r.title}
+          markers={[
+            ...rows.map((x) => {
+              const live = x.online && x.live_lat != null && x.live_lng != null;
+              return {
+                id: x.listing_id, lat: live ? x.live_lat! : x.lat, lng: live ? x.live_lng! : x.lng, color: live ? c.brand : USUAL,
+                glyph: "+", title: x.name,
+                description: [r.categories[x.category], live ? r.liveNow : r.usually(x.location_name), r.away(formatDistance(x.distance_m))].join(" · "),
+              };
+            }),
+            { id: "here", lat: center.lat, lng: center.lng, color: c.danger, pin: true, title: r.where },
+          ]} />
+      ) : <MapView style={StyleSheet.absoluteFill} mapType={mode} showsUserLocation toolbarEnabled={false} accessibilityLabel={r.title}
         region={{ latitude: center.lat, longitude: center.lng, latitudeDelta: span, longitudeDelta: span }}>
         <Marker coordinate={{ latitude: center.lat, longitude: center.lng }} title={r.where} pinColor={c.danger} />
         {rows.map((x) => {
@@ -46,8 +60,8 @@ function NativeRoadHelpMap({ center, rows, height = 280 }: { center: Point; rows
             </Marker>
           );
         })}
-      </MapView>
-      <View style={styles.topLeft}><MapModeSwitch value={mode} onChange={setMode} /></View>
+      </MapView>}
+      {nativeMapsReady ? <View style={styles.topLeft}><MapModeSwitch value={mode} onChange={setMode} /></View> : null}
     </View>
   );
 }

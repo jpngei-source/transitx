@@ -9,11 +9,12 @@ import { compass, summariseDrivers, type NearDriver } from "../lib/ondemand";
 import { formatDistance } from "../lib/rides";
 import { useMapMode } from "../lib/mapMode";
 import { nativeMapsReady } from "../lib/mapsReady";
-import { LiveMap as TextLiveMap } from "./LiveMap.web";
+import { OsmMap, type OsmMarker } from "./OsmMap";
 import { MapModeSwitch } from "./MapModeSwitch";
 import { radius, space, type, useColors } from "../theme/tokens";
 
 const CLASS_ICON = { motorbike: "bicycle", tuktuk: "car-sport", car: "car" } as const;
+const CLASS_GLYPH = { motorbike: "🏍", tuktuk: "🛺", car: "🚕" } as const;
 const BUSY = "#C2410C";
 const PARKED = "#6B7280";
 
@@ -49,7 +50,20 @@ function NativeLiveMap({ center, drivers, pickup, dropoff, myDriver, height = 36
     m.seen(d.seen_s),
   ].join(" · ");
 
-  const map = (
+  // Without a Google Maps key (Android), the same markers go on a free OpenStreetMap map instead.
+  const osmMarkers: OsmMarker[] = [
+    ...list.map((d, i) => ({
+      id: `d${i}`, lat: d.lat, lng: d.lng, color: d.busy ? BUSY : d.moving ? c.success : PARKED,
+      heading: d.moving && d.heading_deg !== null ? d.heading_deg : null, glyph: CLASS_GLYPH[d.vehicle_class],
+      title: t.ondemand.classes[d.vehicle_class], description: describe(d),
+    })),
+    ...(myDriver ? [{ id: "mine", lat: myDriver.lat, lng: myDriver.lng, color: c.brand, glyph: "●", title: myDriver.label ?? m.yourDriver }] : []),
+    ...(dropoff ? [{ id: "drop", lat: dropoff.lat, lng: dropoff.lng, color: c.danger, pin: true, title: m.dropoff }] : []),
+    ...(pickup ? [{ id: "pick", lat: pickup.lat, lng: pickup.lng, color: c.brand, pin: true, title: m.pickup }] : []),
+  ];
+  const map = !nativeMapsReady ? (
+    <OsmMap center={center} zoom={13.6} markers={osmMarkers} follow accessibilityLabel={m.title} />
+  ) : (
     <MapView style={StyleSheet.absoluteFill} initialRegion={region} mapType={mode} showsUserLocation showsMyLocationButton
       toolbarEnabled={false} accessibilityLabel={m.title}>
       {pickup ? (
@@ -91,7 +105,7 @@ function NativeLiveMap({ center, drivers, pickup, dropoff, myDriver, height = 36
     <View style={{ marginBottom: space.lg }}>
       <View style={[styles.frame, { height, borderColor: c.border }]}>
         {full ? null : map}
-        <View style={styles.topLeft}><MapModeSwitch value={mode} onChange={setMode} /></View>
+        {nativeMapsReady ? <View style={styles.topLeft}><MapModeSwitch value={mode} onChange={setMode} /></View> : null}
         <Pressable accessibilityRole="button" accessibilityLabel={m.expand} onPress={() => setFull(true)} hitSlop={6}
           style={[styles.roundButton, styles.topRight, { backgroundColor: c.surface, borderColor: c.border }]}>
           <Ionicons name="expand" size={20} color={c.text} />
@@ -100,7 +114,7 @@ function NativeLiveMap({ center, drivers, pickup, dropoff, myDriver, height = 36
       <Modal visible={full} animationType="slide" onRequestClose={() => setFull(false)} statusBarTranslucent>
         <View style={{ flex: 1, backgroundColor: c.background }}>
           {map}
-          <View style={[styles.topLeft, { top: insets.top + space.sm }]}><MapModeSwitch value={mode} onChange={setMode} /></View>
+          {nativeMapsReady ? <View style={[styles.topLeft, { top: insets.top + space.sm }]}><MapModeSwitch value={mode} onChange={setMode} /></View> : null}
           <Pressable accessibilityRole="button" accessibilityLabel={m.close} onPress={() => setFull(false)} hitSlop={6}
             style={[styles.roundButton, styles.topRight, { top: insets.top + space.sm, backgroundColor: c.surface, borderColor: c.border }]}>
             <Ionicons name="close" size={22} color={c.text} />
@@ -158,7 +172,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg, paddingTop: space.md },
 });
 
-/** The live map, or (in an Android build without a Maps key) the same counts as text. */
+/** The live map: Google or Apple maps where available, otherwise free OpenStreetMap maps. */
 export function LiveMap(props: Parameters<typeof NativeLiveMap>[0]) {
-  return nativeMapsReady ? <NativeLiveMap {...props} /> : <TextLiveMap {...props} />;
+  return <NativeLiveMap {...props} />;
 }

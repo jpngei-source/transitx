@@ -12,8 +12,10 @@ import { pinnedPlace, type Place } from "../lib/rides";
 import { minTouch, radius, space, type, useColors } from "../theme/tokens";
 import { Button } from "./ui";
 import { MapModeSwitch } from "./MapModeSwitch";
+import { OsmMap, type OsmMapHandle } from "./OsmMap";
 
-export const pinAvailable = nativeMapsReady;
+// Google or Apple maps where available, otherwise free OpenStreetMap maps, so pins work in every build.
+export const pinAvailable = true;
 
 /**
  * Full-screen map with a pin fixed in the middle: the person moves the map until the pin sits on the
@@ -32,6 +34,7 @@ export function PinPicker({ visible, start, title, onPick, onClose }: {
   const insets = useSafeAreaInsets();
   const [mode, setMode] = useMapMode();
   const map = useRef<MapView>(null);
+  const osm = useRef<OsmMapHandle>(null);
   const [spot, setSpot] = useState<Point>(start);
   const [address, setAddress] = useState<{ name: string | null; area: string | null } | null>(null);
   const [name, setName] = useState("");
@@ -55,6 +58,7 @@ export function PinPicker({ visible, start, title, onPick, onClose }: {
 
   const goToMe = async () => {
     const p = await currentPosition();
+    if (p && !nativeMapsReady) osm.current?.flyTo(p, 17);
     if (p) map.current?.animateToRegion({ latitude: p.lat, longitude: p.lng, latitudeDelta: 0.004, longitudeDelta: 0.004 }, 400);
   };
 
@@ -65,9 +69,11 @@ export function PinPicker({ visible, start, title, onPick, onClose }: {
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: c.background }}>
         <View style={{ flex: 1 }}>
-          <MapView ref={map} style={StyleSheet.absoluteFill} mapType={mode} showsUserLocation toolbarEnabled={false}
+          {!nativeMapsReady ? (
+            <OsmMap ref={osm} center={start} zoom={16} onCenter={setSpot} accessibilityLabel={title} />
+          ) : <MapView ref={map} style={StyleSheet.absoluteFill} mapType={mode} showsUserLocation toolbarEnabled={false}
             initialRegion={{ latitude: start.lat, longitude: start.lng, latitudeDelta: 0.008, longitudeDelta: 0.008 }}
-            onRegionChangeComplete={onRegion} accessibilityLabel={title} />
+            onRegionChangeComplete={onRegion} accessibilityLabel={title} />}
           {/* The pin's tip marks the centre of the map. */}
           <View pointerEvents="none" style={styles.pinWrap}>
             <Ionicons name="location" size={46} color={c.brand} style={styles.pin} />
@@ -77,7 +83,7 @@ export function PinPicker({ visible, start, title, onPick, onClose }: {
               style={[styles.round, { backgroundColor: c.surface, borderColor: c.border }]}>
               <Ionicons name="arrow-back" size={22} color={c.text} />
             </Pressable>
-            <MapModeSwitch value={mode} onChange={setMode} />
+            {nativeMapsReady ? <MapModeSwitch value={mode} onChange={setMode} /> : <View />}
             <Pressable accessibilityRole="button" accessibilityLabel={s.goToMe} onPress={() => void goToMe()} hitSlop={6}
               style={[styles.round, { backgroundColor: c.surface, borderColor: c.border }]}>
               <Ionicons name="locate" size={22} color={c.text} />
