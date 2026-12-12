@@ -2,8 +2,11 @@
 --
 -- 1. Starting fares (the "from" price on Home, and the least a quick ride can cost):
 --      boda boda KSh 50 (was 100), tuk-tuk KSh 50 (was 150), taxi KSh 100 (was 250).
---    Base, per-km and per-minute prices are unchanged; the owner can still change all of them on the
---    admin Fares page.
+--    For those prices to be real, the starting charge (base) also comes down, otherwise even the
+--    shortest trip cost more than the minimum (boda KSh 60, tuk-tuk KSh 80, taxi KSh 110):
+--      boda boda base KSh 30 (was 50), tuk-tuk KSh 30 (was 70), taxi KSh 60 (was 100).
+--    Per-km, per-minute and night prices are unchanged. The owner can change all of them on the admin
+--    Fares page.
 --
 -- 2. Top-up bonus: a person's FIRST TWO top-ups are each doubled, with no limit other than the
 --    largest top-up allowed (KSh 250,000). It replaces "first top-up doubled, up to KSh 100 extra".
@@ -25,9 +28,9 @@
 -- 1. Starting fares
 -- ---------------------------------------------------------------------------
 
-update public.fare_rules set minimum_minor = 5000  where country_code = 'KE' and vehicle_class = 'motorbike';
-update public.fare_rules set minimum_minor = 5000  where country_code = 'KE' and vehicle_class = 'tuktuk';
-update public.fare_rules set minimum_minor = 10000 where country_code = 'KE' and vehicle_class = 'car';
+update public.fare_rules set minimum_minor = 5000,  base_minor = 3000 where country_code = 'KE' and vehicle_class = 'motorbike';
+update public.fare_rules set minimum_minor = 5000,  base_minor = 3000 where country_code = 'KE' and vehicle_class = 'tuktuk';
+update public.fare_rules set minimum_minor = 10000, base_minor = 6000 where country_code = 'KE' and vehicle_class = 'car';
 
 -- ---------------------------------------------------------------------------
 -- 2. Settings

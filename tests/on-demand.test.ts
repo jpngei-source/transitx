@@ -84,7 +84,7 @@ describe("on-demand rides", () => {
     assert.ok(Math.abs(night.fare_minor - day.fare_minor * 1.2) <= 1000);
     const short = await one<{ fare_minor: number }>(db,
       `select q.* from public.fare_rules f, public.ride_fare(f, 400, '2026-12-04T09:00:00Z') q where f.vehicle_class = 'car'`);
-    assert.equal(short.fare_minor, 25000, "a very short car trip costs the KES 250 minimum");
+    assert.equal(short.fare_minor, 10000, "a very short car trip costs the KES 100 minimum");
   });
 
   test("only verified drivers can go online, with their own active vehicle", async () => {
@@ -246,7 +246,7 @@ describe("on-demand rides", () => {
     assert.equal((await one<{ base_minor: number }>(db, `select base_minor from public.fare_rules where vehicle_class = 'motorbike'`)).base_minor, 6000);
     const a = await one<{ details: { before: { base_minor: number }; after: { base_minor: number } } }>(db,
       `select details from public.audit_log where action = 'fares.changed'`);
-    assert.equal(a.details.before.base_minor, 5000);
+    assert.equal(a.details.before.base_minor, 3000);
     assert.equal(a.details.after.base_minor, 6000);
     await asUser(db, owner, () => db.query(`select public.set_fare_rule('KE', 'tuktuk', 7000, 3000, 300, 15000, 20, false)`));
     const q = await asUser(db, amina, () => rows<Quote>(db, `select * from public.quote_ride($1, $2, $3, $4)`,

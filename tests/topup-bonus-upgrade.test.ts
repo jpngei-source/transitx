@@ -48,11 +48,15 @@ describe("12 Dec 2026: starting fares and two doubled top-ups, on a live databas
     assert.deepEqual([mine.topups_left, mine.unlocked], [0, true]);
   });
 
-  test("starting fares: boda KSh 50, tuk-tuk KSh 50, taxi KSh 100; other prices unchanged", async () => {
+  test("starting fares: boda KSh 50, tuk-tuk KSh 50, taxi KSh 100, and the shortest trips really cost that", async () => {
     const db = await freshDb();
     const r = (await db.query<{ vehicle_class: string; minimum_minor: string; base_minor: string; per_km_minor: string }>(
       `select vehicle_class, minimum_minor, base_minor, per_km_minor from public.fare_rules where country_code = 'KE' order by vehicle_class`)).rows;
     assert.deepEqual(r.map((x) => [x.vehicle_class, Number(x.minimum_minor), Number(x.base_minor), Number(x.per_km_minor)]),
-      [["car", 10000, 10000, 4000], ["motorbike", 5000, 5000, 2500], ["tuktuk", 5000, 7000, 3000]]);
+      [["car", 10000, 6000, 4000], ["motorbike", 5000, 3000, 2500], ["tuktuk", 5000, 3000, 3000]]);
+    const short = (await db.query<{ c: string; k: string }>(
+      `select f.vehicle_class c, q.fare_minor k from public.fare_rules f, public.ride_fare(f, 200, '2026-12-04T09:00:00Z') q
+        where f.country_code = 'KE' order by 1`)).rows;
+    assert.deepEqual(short.map((x) => [x.c, Number(x.k)]), [["car", 10000], ["motorbike", 5000], ["tuktuk", 5000]]);
   });
 });
