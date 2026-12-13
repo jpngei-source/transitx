@@ -8,11 +8,13 @@ import { minTouch, radius, space, type, useColors } from "../theme/tokens";
 import type { TrustBadge } from "../auth/AuthProvider";
 import { useI18n } from "../i18n";
 import { OnlineBar } from "./OnlineBar";
+import { UpdateBar } from "./UpdateBar";
 
 export function Screen({ title, children, scroll = true }: { title?: string; children: ReactNode; scroll?: boolean }) {
   const c = useColors();
   const body = (
     <>
+      <UpdateBar />
       <OnlineBar />
       {title ? <Text accessibilityRole="header" style={[type.title, { color: c.text, marginBottom: space.lg }]}>{title}</Text> : null}
       {children}
