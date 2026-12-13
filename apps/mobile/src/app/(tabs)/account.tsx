@@ -7,6 +7,7 @@ import { isBackendConfigured } from "../../lib/supabase";
 import { displayKenyanPhone } from "../../lib/phone";
 import { formatMoney } from "../../lib/rides";
 import { useWallet } from "../../lib/wallet";
+import { useAppUpdates } from "../../lib/appUpdates";
 import { restrictedNow, useStanding } from "../../lib/standing";
 import { space, type, useColors } from "../../theme/tokens";
 
@@ -16,6 +17,13 @@ export default function Account() {
   const { session, profile, badge, mode, setMode, updateProfile, signOut } = useAuth();
   const { wallet } = useWallet(session?.user.id ?? null);
   const { standing } = useStanding(session?.user.id ?? null);
+  const updates = useAppUpdates();
+  const updatesHint = updates.newerApk ? t.account.updatesApk(updates.newerApk.version)
+    : updates.readyToRestart ? t.account.updatesReady
+    : updates.check === "checking" ? t.account.updatesChecking
+    : updates.check === "upToDate" ? t.account.updatesLatest(updates.version)
+    : updates.check === "failed" ? t.account.updatesFailed
+    : t.account.updatesHint(updates.version);
 
   const chooseLanguage = (l: Language) => {
     setLanguage(l);
@@ -114,6 +122,15 @@ export default function Account() {
           value={language}
           onChange={chooseLanguage}
           options={(Object.keys(languageNames) as Language[]).map((l) => ({ value: l, label: languageNames[l] }))}
+        />
+      </View>
+
+      <View style={{ marginTop: space.lg }}>
+        <Row
+          icon={updates.newerApk ? "download-outline" : updates.readyToRestart ? "sparkles-outline" : "refresh-outline"}
+          label={t.account.updates}
+          hint={updatesHint}
+          onPress={() => updates.newerApk ? updates.openDownload() : updates.readyToRestart ? updates.restart() : void updates.checkNow()}
         />
       </View>
 

@@ -7,7 +7,7 @@ import { useAdmin } from "@/components/AdminGate";
 import { Empty, PageHead } from "@/components/Page";
 
 type Settings = { pilot_quick_start: boolean; signup_bonus_minor: number; bonus_unlock_topup_minor: number; bonus_topups: number;
-  referral_reward_max_minor: number; download_url: string | null };
+  referral_reward_max_minor: number; download_url: string | null; latest_app_version: string };
 type Inviter = { user_id: string; display_name: string; invite_code: string; joined: number; rewarded: number; earned_minor: number };
 type Code = {
   id: string; code: string; amount_minor: number; max_redemptions: number | null; redemptions: number; credited_minor: number;
@@ -28,6 +28,7 @@ export default function Promotions() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [bonusForm, setBonusForm] = useState({ bonus: "", unlock: "", topups: "" });
   const [inviteForm, setInviteForm] = useState({ reward: "", url: "" });
+  const [appVersion, setAppVersion] = useState("");
   const [inviters, setInviters] = useState<Inviter[] | null>(null);
   const [codes, setCodes] = useState<Code[] | null>(null);
   const [form, setForm] = useState({ code: "", amount: "", uses: "", expires: "", note: "" });
@@ -38,7 +39,7 @@ export default function Promotions() {
 
   const load = useCallback(async () => {
     const [s, c] = await Promise.all([
-      supabase!.from("launch_settings").select("pilot_quick_start, signup_bonus_minor, bonus_unlock_topup_minor, bonus_topups, referral_reward_max_minor, download_url").eq("id", 1).single(),
+      supabase!.from("launch_settings").select("pilot_quick_start, signup_bonus_minor, bonus_unlock_topup_minor, bonus_topups, referral_reward_max_minor, download_url, latest_app_version").eq("id", 1).single(),
       supabase!.rpc("promo_code_list"),
     ]);
     const board = await supabase!.rpc("invite_leaderboard");
@@ -48,6 +49,7 @@ export default function Promotions() {
     setSettings((prev) => {
       if (!prev) setBonusForm({ bonus: String(Number(st.signup_bonus_minor) / 100), unlock: String(Number(st.bonus_unlock_topup_minor) / 100), topups: String(st.bonus_topups) });
       if (!prev) setInviteForm({ reward: String(Number(st.referral_reward_max_minor) / 100), url: st.download_url ?? "" });
+      if (!prev) setAppVersion(st.latest_app_version);
       return st;
     });
     setCodes(c.data as Code[]);
@@ -84,6 +86,13 @@ export default function Promotions() {
     if (url && !url.startsWith("https://")) return setError("The download link must start with https://");
     void run("invites", () => supabase!.rpc("set_invite_settings", { p_reward_max_minor: reward, p_download_url: url }),
       reward === 0 ? "Invite rewards switched off." : `Inviters now get up to ${ksh(reward)} for each friend's first top-up.`);
+  };
+
+  const saveAppVersion = () => {
+    const v = appVersion.trim();
+    if (!/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(v)) return setError("Write the version as three numbers, for example 1.0.1.");
+    void run("version", () => supabase!.rpc("set_latest_app_version", { p_version: v }),
+      `Phones older than ${v} now see a "Download" banner that opens the download link.`);
   };
 
   const setQuickStart = (on: boolean) =>
@@ -179,6 +188,17 @@ export default function Promotions() {
                   style={{ width: "100%" }} placeholder="https://" onChange={(e) => setInviteForm((f) => ({ ...f, url: e.target.value }))} />
               </label>
               {isOwner ? <button className="btn" disabled={busy !== null} onClick={saveInvites}>{busy === "invites" ? "Saving…" : "Save"}</button> : null}
+            </div>
+            <p className="muted small" style={{ marginTop: 16 }}>
+              Most app changes reach phones by themselves when the app opens. Only when a new APK is needed: save its link above
+              as the download link, then raise the latest version here. Phones on an older version get a banner to download it.
+            </p>
+            <div className="row" style={{ marginTop: 8 }}>
+              <label className="small">Latest app version{" "}
+                <input aria-label="Latest app version" value={appVersion} disabled={!isOwner} style={{ width: 90 }} placeholder="1.0.0"
+                  onChange={(e) => setAppVersion(e.target.value)} />
+              </label>
+              {isOwner ? <button className="btn" disabled={busy !== null} onClick={saveAppVersion}>{busy === "version" ? "Saving…" : "Save"}</button> : null}
             </div>
             {inviters && inviters.length ? (
               <table style={{ marginTop: 16 }}>

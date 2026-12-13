@@ -7,6 +7,7 @@ import { AuthProvider } from "../auth/AuthProvider";
 import { I18nProvider, useI18n } from "../i18n";
 import { PresenceProvider } from "../lib/presence";
 import { PushKeeper } from "../components/PushKeeper";
+import { AppUpdatesProvider } from "../lib/appUpdates";
 import { useColors } from "../theme/tokens";
 
 function RootStack() {
@@ -71,6 +72,7 @@ function RootStack() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
+      <AppUpdatesProvider>
       <I18nProvider>
         <AuthProvider>
           <PresenceProvider>
@@ -80,6 +82,7 @@ export default function RootLayout() {
           </PresenceProvider>
         </AuthProvider>
       </I18nProvider>
+      </AppUpdatesProvider>
     </SafeAreaProvider>
   );
 }
