@@ -60,14 +60,13 @@ export default function Account() {
           onPress={() => router.push("/wallet")}
         />
       ) : null}
-      {session ? (
-        <Row
-          icon="gift-outline"
-          label={t.account.invite}
-          hint={t.account.inviteHint(formatMoney(2000, "KES"))}
-          onPress={() => router.push("/invite")}
-        />
-      ) : null}
+      {/* Shown signed out too, so people know it exists; the screen asks them to sign in. */}
+      <Row
+        icon="gift-outline"
+        label={t.account.invite}
+        hint={t.account.inviteHint(formatMoney(2000, "KES"))}
+        onPress={() => router.push("/invite")}
+      />
       {session ? (
         <Row
           icon={restrictedNow(standing) ? "lock-closed-outline" : standing?.warnings.length ? "alert-circle-outline" : "ribbon-outline"}
